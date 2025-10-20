@@ -248,12 +248,29 @@ int main() {
 
             for (auto& c : positions) {
                 if ((c.status == order::entry::result::TP || c.status == order::entry::result::SL) && c.entryIsOpen == true) {
-                    writeLogFile({"INFO", "main", "Getting out of Position | Index: " + to_string(c.index)});
-                    binance::cancelOrder(API_Key, API_Secret, "TP_" + to_string(c.index), baseCurrency + quoteCurrency);
-                    binance::cancelOrder(API_Key, API_Secret, "SL_" + to_string(c.index), baseCurrency + quoteCurrency);
+                    const WebResponse openOrders = binance::getOpenOrder(API_Key, API_Secret, exchange);
 
-                    // Change Is Open
-                    c.entryIsOpen = false;
+                    if (openOrders.success) {
+                        json data = json::parse(openOrders.body);
+                        bool orderOpen = false;
+
+
+                        for (const auto& order : data) {
+                            if (order["clientOrderId"] == "TP_" + to_string(c.index) && order["clientOrderId"] == "SL_" + to_string(c.index)) {
+                                orderOpen = true;
+
+                            }
+                        }
+
+                        if (!orderOpen) {
+                            writeLogFile({"INFO", "main", "Getting out of Position | Index: " + to_string(c.index)});
+                            binance::cancelOrder(API_Key, API_Secret, "TP_" + to_string(c.index), baseCurrency + quoteCurrency);
+                            binance::cancelOrder(API_Key, API_Secret, "SL_" + to_string(c.index), baseCurrency + quoteCurrency);
+
+                            // Change Is Open
+                            c.entryIsOpen = false;
+                        }
+                    }
                 }
             }
 

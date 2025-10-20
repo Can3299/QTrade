@@ -245,6 +245,35 @@ namespace binance {
         return 0;
     }
 
+    // https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/rest-api/Current-All-Open-Orders
+    WebResponse getOpenOrder(const std::string& API_Key, const std::string& API_Secret, std::string exchange = "") {
+        const std::string baseUrl = "https://fapi.binance.com";
+        const std::string endPoint = "/fapi/v1/openOrders";
+
+        if (exchange.find("/") != std::string::npos) {
+            exchange.erase(exchange.find("/"), 1);
+        }
+
+        WebResponse response;
+        long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        std::string query = "&symbol=" + exchange +
+            "&timestamp="+ std::to_string(timestamp);
+
+        const std::string signature = hmac_sha256(API_Secret, query);
+
+
+        response = sendSignedRequest("GET", API_Key, baseUrl + endPoint, query, signature);
+
+
+        // Check Response
+        response = checkResponse(response);
+        if (!response.success) {
+            writeLogFile({"WARNING", "BINANCE getOpenOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+        }
+
+        return response;
+    }
+
 
     std::vector<WebResponse> setSpotSettings(const std::string& API_key, const std::string& API_Secret, std::string exchange, std::string marginType = "ISOLATED", std::string assetMode = "false", std::string positionMode = "true") {
         writeLogFile({"ERROR", "BINANCE placeSpotOrder", "placeSpotOrder function is unavailable."});
@@ -307,7 +336,7 @@ namespace binance {
             c = checkResponse(c);
 
             if (!c.success) {
-                writeLogFile({"WARNING", "BINANCE setFuturesSettings", "Some issues were found in \"response "+ std::to_string(i) +" \" | ErrorMSG: " + c.errorMsg + " Body: " + c.body});
+                writeLogFile({"WARNING", "BINANCE setFuturesSettings", "Some issues were found in \"responses "+ std::to_string(i) +" \" | ErrorMSG: " + c.errorMsg + " Body: " + c.body});
             }
         }
 
@@ -324,8 +353,8 @@ namespace binance {
     // https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/rest-api
     WebResponse placeFuturesOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange, std::string orderType, std::string side,  double quantity, std::string positionSide = "BOTH") {  // side = BUY/SELL | positionSide = BOTH/LONG/SHORT | 
         writeLogFile({"INFO", "BINANCE placeFuturesOrder", "placeFuturesOrder used"});
-        std::string baseUrl = "https://fapi.binance.com";
-        std::string endPoint = "/fapi/v1/order";
+        const std::string baseUrl = "https://fapi.binance.com";
+        const std::string endPoint = "/fapi/v1/order";
 
         if (exchange.find("/") != std::string::npos) {
             exchange.erase(exchange.find("/"), 1);
@@ -361,8 +390,8 @@ namespace binance {
         writeLogFile({"INFO", "BINANCE setTPOrSL", "setTPOrSL used"});
         // For TP: TAKE_PROFIT_MARKET
         // For SL: STOP_MARKET
-        std::string baseUrl = "https://fapi.binance.com";
-        std::string endPoint = "/fapi/v1/order";
+        const std::string baseUrl = "https://fapi.binance.com";
+        const std::string endPoint = "/fapi/v1/order";
 
 
         if (exchange.find("/") != std::string::npos) {
@@ -401,8 +430,8 @@ namespace binance {
     WebResponse cancelOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange) {
         writeLogFile({"INFO", "BINANCE cancelOrder", "cancelOrder used"});
         // Can only be used in open orders/Could not be used in filled orders.
-        std::string baseUrl = "https://fapi.binance.com";
-        std::string endPoint = "/fapi/v1/order";
+        const std::string baseUrl = "https://fapi.binance.com";
+        const std::string endPoint = "/fapi/v1/order";
 
 
         if (exchange.find("/") != std::string::npos) {

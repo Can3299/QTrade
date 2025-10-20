@@ -118,7 +118,7 @@ int main() {
         cout << "| Enter endpoint: "; cin >> endpoint;
         cout << "| Enter query: "; cin >> query;
         cout << "| Enter signature: "; cin >> signature;
-        cout << "| Enter body: "; cin.ignore() ;getline(cin, body);
+        cout << "| Enter body: "; cin.ignore(); getline(cin, body);
 
         cout << "[Press Enter To Continue]";
         cin.ignore();

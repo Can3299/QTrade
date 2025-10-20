@@ -21,13 +21,14 @@ int main() {
     cout << "| 0) getBalance(std::string API_Key, std::string API_Secret, std::string symbol, marketKind marketType)" << endl;
     cout << "| 1) getMargin(std::string API_Key, std::string API_Secret, std::string symbol, marketKind marketType, marginKind marginType)" << endl;
     cout << "| 2) getQuantityStepSize(std::string& symbol)" << endl;
-    cout << "| 3) setSpotSettings(std::string API_key, std::string API_Secret, std::string symbol, std::string marginType = \"ISOLATED\", std::string assetMode = \"false\", std::string positionMode = \"true\")" << endl;
-    cout << "| 4) setFuturesSettings(std::string API_key, std::string API_Secret, std::string symbol, std::string marginType = \"ISOLATED\", std::string assetMode = \"false\", std::string positionMode = \"true\", int leverage = 10)" << endl;
-    cout << "| 5) placeSpotOrder()" << endl;
-    cout << "| 6) placeFuturesOrder()" << endl;
-    cout << "| 7) setTPOrSL()" << endl;
-    cout << "| 8) cancelOrder()" << endl;
-    cout << "| 9) closeOrder()" << endl;
+    cout << "| 3) getOpenOrder()" << endl;
+    cout << "| 4) setSpotSettings(std::string API_key, std::string API_Secret, std::string symbol, std::string marginType = \"ISOLATED\", std::string assetMode = \"false\", std::string positionMode = \"true\")" << endl;
+    cout << "| 5) setFuturesSettings(std::string API_key, std::string API_Secret, std::string symbol, std::string marginType = \"ISOLATED\", std::string assetMode = \"false\", std::string positionMode = \"true\", int leverage = 10)" << endl;
+    cout << "| 6) placeSpotOrder()" << endl;
+    cout << "| 7) placeFuturesOrder()" << endl;
+    cout << "| 8) setTPOrSL()" << endl;
+    cout << "| 9) cancelOrder()" << endl;
+    cout << "| 10) closeOrder()" << endl;
     cout << "> ";
     cin >> answer;
     cout << endl;
@@ -120,6 +121,26 @@ int main() {
         cout << "|| Result: " << endl;
         cout << "| " << binance::getQuantityStepSize(exchange);
     } else if (answer == "3") {
+        // getOpenOrder()
+        string API_Key, API_Secret, exchange;
+        cout << "| Enter API Key: "; cin >> API_Key;
+        cout << "| Enter API Secret: "; cin >> API_Secret;
+        cout << "| Enter Exchange (e.g. BTC/USDC): "; cin.ignore(); std::getline(cin, exchange);
+
+        cout << "[Press Enter To Continue]";
+        cin.ignore();
+        cin.get();
+
+
+        WebResponse result = binance::getOpenOrder(API_Key, API_Secret, exchange);
+
+        cout << endl;
+        cout << "|| Result: " << endl;
+        cout << "| WebResponse success: " << result.success << endl;
+        cout << "| WebResponse httpCode: " << result.httpCode << endl;
+        cout << "| WebResponse body: " << result.body << endl;
+        cout << "| WebResponse errorMsg: " << result.errorMsg << endl;
+    } else if (answer == "4") {
         // setSpotSettings()
         string API_Key, API_Secret, exchange, marginType, assetMode, positionMode;
         int leverage;
@@ -148,7 +169,7 @@ int main() {
             cout << "| " << i << " WebResponse body: " << c.body << endl;
             cout << "| " << i << " WebResponse errorMsg: " << c.errorMsg << endl;
         }
-    } else if (answer == "4") {
+    } else if (answer == "5") {
         // setFuturesSettings()
         string API_Key, API_Secret, exchange, marginType, assetMode, positionMode;
         int leverage;
@@ -178,7 +199,7 @@ int main() {
             cout << "| " << i << " WebResponse body: " << c.body << endl;
             cout << "| " << i << " WebResponse errorMsg: " << c.errorMsg << endl;
         }
-    } else if (answer == "5") {
+    } else if (answer == "6") {
         // placeSpotOrder()
         string API_Key, API_Secret, exchange, side, orderType, quantity, Lprice, LtimeInForce;
         cout << "| Enter API Key: "; cin >> API_Key;
@@ -204,7 +225,7 @@ int main() {
         cout << "| WebResponse httpCode: " << result.httpCode << endl;
         cout << "| WebResponse body: " << result.body << endl;
         cout << "| WebResponse errorMsg: " << result.errorMsg << endl;
-    } else if (answer == "6") {
+    } else if (answer == "7") {
         // placeFuturesOrder()
         string API_Key, API_Secret, orderId, exchange, orderType, side, positionSide;
         double quantity;
@@ -231,7 +252,7 @@ int main() {
         cout << "| WebResponse httpCode: " << result.httpCode << endl;
         cout << "| WebResponse body: " << result.body << endl;
         cout << "| WebResponse errorMsg: " << result.errorMsg << endl;
-    } else if (answer == "7") {
+    } else if (answer == "8") {
         // setTPOrSL()
         string API_Key, API_Secret, orderId, exchange, orderType, side, positionSide, timeInForce;
         double quantity, stopPrice;
@@ -260,7 +281,7 @@ int main() {
         cout << "| WebResponse httpCode: " << result.httpCode << endl;
         cout << "| WebResponse body: " << result.body << endl;
         cout << "| WebResponse errorMsg: " << result.errorMsg << endl;
-    } else if (answer == "8") {
+    } else if (answer == "9") {
         // cancelOrder()
         string API_Key, API_Secret, orderId, exchange;
         cout << "| Enter API Key: "; cin >> API_Key;
@@ -282,7 +303,7 @@ int main() {
         cout << "| WebResponse httpCode: " << result.httpCode << endl;
         cout << "| WebResponse body: " << result.body << endl;
         cout << "| WebResponse errorMsg: " << result.errorMsg << endl;
-    } else if (answer == "9") {
+    } else if (answer == "10") {
         // closeOrder()
         binance::closeOrder();
     } else {
