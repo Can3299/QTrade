@@ -251,7 +251,7 @@ namespace binance {
         exit(1);
     }
 
-    std::vector<WebResponse> setFuturesSettings(const std::string& API_key, const std::string& API_Secret, std::string exchange, std::string marginType = "ISOLATED", std::string assetMode = "false", std::string positionMode = "true", int leverage = 10) {  // marginType = ISOLATED/CROSSED | assetMode = "true": Multi-Assets Mode(Only In Cross Marjin)/"false": Single-Asset Mode | positionMode = "true": Hedge Mode/"false": One-way Mode | leverage = 0-125
+    std::vector<WebResponse> setFuturesSettings(const std::string& API_key, const std::string& API_Secret, std::string exchange, std::string marginType = "ISOLATED", std::string assetMode = "false", std::string positionMode = "true", int leverage = 1) {  // marginType = ISOLATED/CROSSED | assetMode = "true": Multi-Assets Mode(Only In Cross Marjin)/"false": Single-Asset Mode | positionMode = "true": Hedge Mode/"false": One-way Mode | leverage = 0-125
         writeLogFile({"INFO", "BINANCE setFuturesSettings", "setFuturesSettings used"});
         const std::string baseUrl = "https://fapi.binance.com";
         const std::string marginEndPoint = "/fapi/v1/marginType";
