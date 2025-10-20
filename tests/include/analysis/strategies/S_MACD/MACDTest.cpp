@@ -27,11 +27,14 @@ int main() {
 
     vector<Candle> chartData;
     vector<order::entry> positions;
-    string symbol = "BTCUSDC";
+    string exchange = "BTC/USDC";
     string timeframe = "1m";
     string backtestTime = "1D";
     string getMethod = "get";
     double startBalance = 100.0;
+
+    string baseCurrency = exchange.substr(0, exchange.find("/"));  // Return character before "/" in "exchange"
+    string quoteCurrency = exchange.substr(exchange.find("/") + 1);  // Return character after "/" in "exchange"
     
     order::entry defaultOrderSettings;
     settings_SuperTrend settings_supertrend;
@@ -40,7 +43,7 @@ int main() {
     sMACD::entryProtection entryProtectionRules_smacd;
     order::entryProtection entryProtectionRules_order;
 
-    const string apiAddr = "https://api.binance.com/api/v3/klines?symbol=" + symbol + "&interval=" + timeframe + "&limit=" + "1000";
+    const string apiAddr = "https://api.binance.com/api/v3/klines?symbol=" + exchange + "&interval=" + timeframe + "&limit=" + "1000";
 
     // Settings
     defaultOrderSettings.quantity = 0.0;
@@ -75,7 +78,7 @@ int main() {
 
     cout << endl << endl;
     cout << "|| Parameters Setted To:" << endl;
-    cout << "| Symbol: " << symbol << endl;
+    cout << "| Exchange: " << exchange << endl;
     cout << "| Timeframe: " << timeframe << endl;
     cout << "| Backtest Time: " << backtestTime << endl;
     cout << "| Get Method: " << getMethod << endl;
@@ -148,14 +151,14 @@ int main() {
         int checkCount = 0;
         int networkErrorCount = 0;
 
-        entryProtectionRules_order.quantityStepSize = binance::getQuantityStepSize(symbol);
-        entryProtectionRules_order.balance = binance::getBalance(API_Key, API_Secret, symbol, marketKind::Futures);
-        binance::setFuturesSettings(API_Key, API_Secret, symbol, "ISOLATED", "false", "true", 25);
+        entryProtectionRules_order.quantityStepSize = binance::getQuantityStepSize(baseCurrency + quoteCurrency);
+        entryProtectionRules_order.balance = binance::getBalance(API_Key, API_Secret, quoteCurrency, marketKind::Futures);
+        binance::setFuturesSettings(API_Key, API_Secret, baseCurrency + quoteCurrency, "ISOLATED", "false", "true", 25);
         if (getMethod == "websocket") {
-            string symbolLower = symbol;
-            transform(symbolLower.begin(), symbolLower.end(), symbolLower.begin(), ::tolower);
+            string exchangeLower = baseCurrency + quoteCurrency;
+            transform(exchangeLower.begin(), exchangeLower.end(), exchangeLower.begin(), ::tolower);
 
-            thread tWebsocket(conncetWebsocket, ref(chartData), "stream.binance.com", "9443", "/ws/" + symbolLower + "@kline_" + timeframe, ref(apiAddr), ref(networkErrorCount), true);
+            thread tWebsocket(conncetWebsocket, ref(chartData), "stream.binance.com", "9443", "/ws/" + exchangeLower + "@kline_" + timeframe, ref(apiAddr), ref(networkErrorCount), true);
             tWebsocket.detach();
         }
 
@@ -165,7 +168,7 @@ int main() {
                 chartData = getChartData(apiAddr);
 
             } else if (getMethod.find("getUnlimited ") != std::string::npos) {
-                chartData = getUnlimitedChartData(symbol, timeframe, getMethod.substr(getMethod.find("getUnlimited") + 1));
+                chartData = getUnlimitedChartData(baseCurrency + quoteCurrency, timeframe, getMethod.substr(getMethod.find("getUnlimited") + 1));
 
             } else {
                 return 1;
@@ -214,10 +217,10 @@ int main() {
 
                 if (!newPositions.empty()) {
                     for (const auto& c : newPositions) {
-                        const WebResponse entryResponse = binance::placeFuturesOrder(API_Key, API_Secret, "OR_" + to_string(c.index), symbol, "MARKET", (c.type == order::entry::direction::Long) ? "BUY" : "SELL", c.quantity, (c.type == order::entry::direction::Long) ? "LONG" : "SHORT");
+                        const WebResponse entryResponse = binance::placeFuturesOrder(API_Key, API_Secret, "OR_" + to_string(c.index), baseCurrency + quoteCurrency, "MARKET", (c.type == order::entry::direction::Long) ? "BUY" : "SELL", c.quantity, (c.type == order::entry::direction::Long) ? "LONG" : "SHORT");
                         if (entryResponse.success) {
-                            binance::setTPOrSL(API_Key, API_Secret, "TP_" + to_string(c.index), symbol, "TAKE_PROFIT_MARKET", (c.type == order::entry::direction::Long) ? "SELL" : "BUY", c.quantity, c.TPPrice, (c.type == order::entry::direction::Long) ? "LONG" : "SHORT");
-                            binance::setTPOrSL(API_Key, API_Secret, "SL_" + to_string(c.index), symbol, "STOP_MARKET", (c.type == order::entry::direction::Long ) ? "SELL" : "BUY", c.quantity, c.SLPrice, (c.type == order::entry::direction::Long) ? "LONG" : "SHORT");
+                            binance::setTPOrSL(API_Key, API_Secret, "TP_" + to_string(c.index), baseCurrency + quoteCurrency, "TAKE_PROFIT_MARKET", (c.type == order::entry::direction::Long) ? "SELL" : "BUY", c.quantity, c.TPPrice, (c.type == order::entry::direction::Long) ? "LONG" : "SHORT");
+                            binance::setTPOrSL(API_Key, API_Secret, "SL_" + to_string(c.index), baseCurrency + quoteCurrency, "STOP_MARKET", (c.type == order::entry::direction::Long ) ? "SELL" : "BUY", c.quantity, c.SLPrice, (c.type == order::entry::direction::Long) ? "LONG" : "SHORT");
                             
                         }
                         writeLogFile({"INFO", "main", "Opening New Entry"});
@@ -246,8 +249,8 @@ int main() {
             for (auto& c : positions) {
                 if ((c.status == order::entry::result::TP || c.status == order::entry::result::SL) && c.entryIsOpen == true) {
                     writeLogFile({"INFO", "main", "Getting out of Position | Index: " + to_string(c.index)});
-                    binance::cancelOrder(API_Key, API_Secret, "TP_" + to_string(c.index), symbol);
-                    binance::cancelOrder(API_Key, API_Secret, "SL_" + to_string(c.index), symbol);
+                    binance::cancelOrder(API_Key, API_Secret, "TP_" + to_string(c.index), baseCurrency + quoteCurrency);
+                    binance::cancelOrder(API_Key, API_Secret, "SL_" + to_string(c.index), baseCurrency + quoteCurrency);
 
                     // Change Is Open
                     c.entryIsOpen = false;
@@ -269,17 +272,17 @@ int main() {
 
 
             checkCount++;
-            std::cout << order::returnStatus(positions, symbol, timeframe, entryProtectionRules_order.balance, checkCount, networkErrorCount, 0, true);
+            std::cout << order::returnStatus(positions, exchange, timeframe, entryProtectionRules_order.balance, checkCount, networkErrorCount, 0, true);
             std::this_thread::sleep_for(std::chrono::seconds(timeToSec("30s")));
         }
 
 
         return 0;
     } else if (answer == "1" || answer == "Featuretest") {  // Featuretest
-        cout << sMACD::featuretest(symbol, timeframe, defaultOrderSettings, entryProtectionRules_smacd, entryProtectionRules_order, settings_macd, settings_supertrend, getMethod, false, "30s");
+        cout << sMACD::featuretest(exchange, timeframe, defaultOrderSettings, entryProtectionRules_smacd, entryProtectionRules_order, settings_macd, settings_supertrend, getMethod, false, "30s");
 
     } else if (answer == "2" || answer == "Backtest") {  // Backtest
-        cout << sMACD::backtest(symbol, timeframe, backtestTime, defaultOrderSettings, entryProtectionRules_smacd, entryProtectionRules_order, settings_macd, settings_supertrend);
+        cout << sMACD::backtest(exchange, timeframe, backtestTime, defaultOrderSettings, entryProtectionRules_smacd, entryProtectionRules_order, settings_macd, settings_supertrend);
 
     } else {
         writeLogFile({"ERROR", "main", "No suitable option was selected."});

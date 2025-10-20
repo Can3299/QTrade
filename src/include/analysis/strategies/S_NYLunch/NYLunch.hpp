@@ -128,19 +128,21 @@ namespace sNewYorkLunch {
     }
 
     #ifdef USE_TESTING
-        bool featuretest(const std::string& symbol, const std::string& timeframe, order::entry defaultOrderSettings, entryProtection& entryProtectionRules, order::entryProtection entryProtectionRules_order, settings_Killzones settings_killzones, std::string getDataMethot = "websocket", const std::string controlTime = "30s") {  // getDataMethot = get/websocket/getUnlimited <time>
+        bool featuretest(const std::string& exchange, const std::string& timeframe, order::entry defaultOrderSettings, entryProtection& entryProtectionRules, order::entryProtection entryProtectionRules_order, settings_Killzones settings_killzones, std::string getDataMethot = "websocket", const std::string controlTime = "30s") {  // getDataMethot = get/websocket/getUnlimited <time>
             std::vector<Candle> chartData;
             std::vector<order::entry> positions;
-            const std::string apiAddr = "https://api.binance.com/api/v3/klines?symbol=" + symbol + "&interval=" + timeframe + "&limit=" + "900";
+            std::string baseCurrency = exchange.substr(0, exchange.find("/"));  // Return character before "/" in "exchange"
+            std::string quoteCurrency = exchange.substr(exchange.find("/") + 1);  // Return character after "/" in "exchange"
+            const std::string apiAddr = "https://api.binance.com/api/v3/klines?symbol=" + baseCurrency + quoteCurrency + "&interval=" + timeframe + "&limit=" + "900";
             int checkCount = 0;
             int networkErrorCount = 0;
 
 
             if (getDataMethot == "websocket") {
-                std::string symbolLower = symbol;
-                std::transform(symbolLower.begin(), symbolLower.end(), symbolLower.begin(), ::tolower);
+                std::string exchangeLower = baseCurrency + quoteCurrency;
+                std::transform(exchangeLower.begin(), exchangeLower.end(), exchangeLower.begin(), ::tolower);
 
-                std::thread tWebsocket(conncetWebsocket, std::ref(chartData), "stream.binance.com", "9443", "/ws/" + symbolLower + "@kline_" + timeframe, std::ref(apiAddr), std::ref(networkErrorCount), true);
+                std::thread tWebsocket(conncetWebsocket, std::ref(chartData), "stream.binance.com", "9443", "/ws/" + exchangeLower + "@kline_" + timeframe, std::ref(apiAddr), std::ref(networkErrorCount), true);
                 tWebsocket.detach();
             }
 
@@ -151,7 +153,7 @@ namespace sNewYorkLunch {
                     chartData = getChartData(apiAddr);
 
                 } else if (getDataMethot.find("getUnlimited ") != std::string::npos) {
-                    chartData = getUnlimitedChartData(symbol, timeframe,  getDataMethot.substr(getDataMethot.find("getUnlimited") + 1));
+                    chartData = getUnlimitedChartData(exchange, timeframe,  getDataMethot.substr(getDataMethot.find("getUnlimited") + 1));
 
                 } else {
                     return false;
@@ -194,12 +196,12 @@ namespace sNewYorkLunch {
 
 
                 checkCount++;
-                std::cout << order::returnStatus(positions, symbol, timeframe, entryProtectionRules_order.balance, checkCount, networkErrorCount, 0, true);
+                std::cout << order::returnStatus(positions, exchange, timeframe, entryProtectionRules_order.balance, checkCount, networkErrorCount, 0, true);
                 std::this_thread::sleep_for(std::chrono::seconds(timeToSec(controlTime)));
             }
         }
 
-        std::string backtest(const std::string& symbol, const std::string& timeframe, const std::string& time, order::entry defaultOrderSettings, entryProtection& entryProtectionRules, order::entryProtection entryProtectionRules_order, settings_Killzones settings_killzones) {
+        std::string backtest(const std::string& exchange, const std::string& timeframe, const std::string& time, order::entry defaultOrderSettings, entryProtection& entryProtectionRules, order::entryProtection entryProtectionRules_order, settings_Killzones settings_killzones) {
             std::vector<Candle> chartData;
             std::vector<Candle> backtestData;
             std::vector<order::entry> positions;
@@ -207,7 +209,7 @@ namespace sNewYorkLunch {
             int networkErrorCount = 0;
 
 
-            chartData = getUnlimitedChartData(symbol, timeframe, time);
+            chartData = getUnlimitedChartData(exchange, timeframe, time);
             if (chartData.empty()) {
                 networkErrorCount++;
                 writeLogFile({"ERROR", "MACD Backtest", "Network Error"});
@@ -251,7 +253,7 @@ namespace sNewYorkLunch {
 
 
             backtestCount = backtestData.size();
-            return order::returnStatus(positions, symbol, timeframe, entryProtectionRules_order.balance, backtestCount, networkErrorCount, 0, true);
+            return order::returnStatus(positions, exchange, timeframe, entryProtectionRules_order.balance, backtestCount, networkErrorCount, 0, true);
         }
     #endif
 }

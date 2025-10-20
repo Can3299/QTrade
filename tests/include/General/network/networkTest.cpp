@@ -57,8 +57,8 @@ int main() {
             cout << "| " << c.index << "  " << c.open_time << " " << c.open << " " << c.high << " " << c.low << " " << c.close << " " << c.close_time << endl;
         }
     } else if (answer == "2" || answer == "getUnlimitedChartData") {
-        string time, symbol, timeframe;
-        cout << "| Enter symbol: "; cin >> symbol;
+        string time, exchange, timeframe;
+        cout << "| Enter Exchange: "; cin >> exchange;
         cout << "| Enter timeframe: "; cin >> timeframe;
         cout << "| Enter time: "; cin >> time;
 
@@ -70,7 +70,7 @@ int main() {
         cout << endl;
         cout << "|| Result: " << endl;
         cout << "| <index>  <open_time> <open> <high> <low> <close> <close_time>" << endl;
-        for (const auto& c : getUnlimitedChartData(symbol, timeframe, time)) {
+        for (const auto& c : getUnlimitedChartData(exchange, timeframe, time)) {
             cout << "| " << c.index << "  " << c.open_time << " " << c.open << " " << c.high << " " << c.low << " " << c.close << " " << c.close_time << endl;
         }
     } else if (answer == "3" || answer == "conncetWebsocket") {
@@ -112,11 +112,12 @@ int main() {
             }
         }
     } else if (answer == "4" || answer == "sendSignedPostRequest") {
-        string endpoint, query, signature, apiKey, body;
+        string httpMethod, apiKey, endpoint, query, signature, body;
+        cout << "| Enter httpMethod: "; cin >> httpMethod;
+        cout << "| Enter apiKey: "; cin >> apiKey;
         cout << "| Enter endpoint: "; cin >> endpoint;
         cout << "| Enter query: "; cin >> query;
         cout << "| Enter signature: "; cin >> signature;
-        cout << "| Enter apiKey: "; cin >> apiKey;
         cout << "| Enter body: "; cin.ignore() ;getline(cin, body);
 
         cout << "[Press Enter To Continue]";
@@ -124,7 +125,7 @@ int main() {
         cin.get();
 
 
-        WebResponse result = sendSignedPostRequest(apiKey, endpoint, query, signature, body);
+        WebResponse result = sendSignedRequest(apiKey, endpoint, query, signature, body);
 
         cout << endl;
         cout << "|| Result: " << endl;

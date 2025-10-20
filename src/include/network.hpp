@@ -152,11 +152,15 @@ std::vector<Candle> getChartData(const std::string& apiAddr) {
     return returnData;
 }
 
-std::vector<Candle> getUnlimitedChartData(const std::string symbol, const std::string timeframe, const std::string time) {
+std::vector<Candle> getUnlimitedChartData(std::string exchange, const std::string timeframe, const std::string time) {
     // Input Check
-    if (symbol.empty() || timeframe.empty() || time.empty()) {
+    if (exchange.empty() || timeframe.empty() || time.empty()) {
         writeLogFile({"WARNING", "NETWORK getUnlimitedChartData", "\"symbol\" or \"timeframe\" or \"time\" is empty"});
         return {};
+    }
+
+    if (exchange.find("/") != std::string::npos) {
+        exchange.erase(exchange.find("/"), 1);
     }
 
 
@@ -169,7 +173,7 @@ std::vector<Candle> getUnlimitedChartData(const std::string symbol, const std::s
         std::vector<Candle> tempData;
 
 
-        const std::string url = "https://api.binance.com/api/v3/klines?symbol=" + symbol + "&interval=" + timeframe + "&limit=" + "1";
+        const std::string url = "https://api.binance.com/api/v3/klines?symbol=" + exchange + "&interval=" + timeframe + "&limit=" + "1";
         tempData = getChartData(url);
 
         if (tempData.empty()) {
@@ -184,7 +188,7 @@ std::vector<Candle> getUnlimitedChartData(const std::string symbol, const std::s
 
     while (startTime < endTime) {
         std::vector<Candle> tempData;
-        const std::string url = "https://api.binance.com/api/v3/klines?symbol=" + symbol + "&interval=" + timeframe + "&startTime=" + std::to_string(startTime) + "&limit=" + "1000";
+        const std::string url = "https://api.binance.com/api/v3/klines?symbol=" + exchange + "&interval=" + timeframe + "&startTime=" + std::to_string(startTime) + "&limit=" + "1000";
 
 
         // Check Data and Fix new Data Index

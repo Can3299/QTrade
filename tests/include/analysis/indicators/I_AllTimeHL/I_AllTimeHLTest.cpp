@@ -26,19 +26,20 @@ int main() {
 
     vector<Candle> chartData;
     vector<order::entry> positions;
-    string symbol = "BTCUSDC";
+    string exchange = "BTC/USDC";
     string timeframe = "1h";
     string getMethod = "get";
     string backtestTime = "10D";
 
+    string baseCurrency = exchange.substr(0, exchange.find("/"));  // Return character before "/" in "exchange"
+    string quoteCurrency = exchange.substr(exchange.find("/") + 1);  // Return character after "/" in "exchange"
 
-
-    const string apiAddr = "https://api.binance.com/api/v3/klines?symbol=" + symbol + "&interval=" + timeframe + "&limit=" + "900";
+    const string apiAddr = "https://api.binance.com/api/v3/klines?symbol=" + baseCurrency + quoteCurrency + "&interval=" + timeframe + "&limit=" + "900";
 
 
     cout << endl << endl;
     cout << "|| Parameters Setted To:" << endl;
-    cout << "| Symbol: " << symbol << endl;
+    cout << "| Exchange: " << exchange << endl;
     cout << "| Timeframe: " << timeframe << endl;
     cout << "| Get Method: " << getMethod << endl;
     cout << "| Backtest Time: " << backtestTime << endl;
@@ -69,7 +70,7 @@ int main() {
         }
 
     } else if (answer == "1" || answer == "Backtest") {
-        chartData = getUnlimitedChartData(symbol, timeframe, backtestTime);
+        chartData = getUnlimitedChartData(exchange, timeframe, backtestTime);
 
         varAllTimeHL results = findAllTimeLevels(chartData);
 

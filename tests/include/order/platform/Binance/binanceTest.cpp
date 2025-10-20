@@ -37,7 +37,7 @@ int main() {
         string API_Key, API_Secret, symbol, marketType;
         cout << "| Enter API Key: "; cin >> API_Key;
         cout << "| Enter API Secret: "; cin >> API_Secret;
-        cout << "| Enter Symbol (e.g. BTCUSDT): "; cin >> symbol;
+        cout << "| Enter Symbol (e.g. USDC): "; cin >> symbol;
         cout << "| Enter Market Type (Spot/Futures): "; cin >> marketType;
         cout << endl;
 
@@ -67,7 +67,7 @@ int main() {
         string API_Key, API_Secret, symbol, marketType, marginType;
         cout << "| Enter API Key: "; cin >> API_Key;
         cout << "| Enter API Secret: "; cin >> API_Secret;
-        cout << "| Enter Symbol (e.g. BTCUSDT): "; cin >> symbol;
+        cout << "| Enter Symbol (e.g. USDC): "; cin >> symbol;
         cout << "| Enter Market Type (Spot/Futures): "; cin >> marketType;
         cout << "| Enter Margin Type (Total/Available/Locked): "; cin >> marginType;
         cout << endl;
@@ -107,8 +107,8 @@ int main() {
         cout << "| " << binance::getMargin(API_Key, API_Secret, symbol, marketTypeVar, marginTypeVar);
     } else if (answer == "2") {
         // getQuantityStepSize()
-        string symbol;
-        cout << "| Enter Symbol (e.g. BTCUSDT): "; cin >> symbol;
+        string exchange;
+        cout << "| Enter exchange (e.g. BTC/USDC): "; cin >> exchange;
 
 
         cout << "[Press Enter To Continue]";
@@ -118,14 +118,14 @@ int main() {
 
         cout << endl;
         cout << "|| Result: " << endl;
-        cout << "| " << binance::getQuantityStepSize(symbol);
+        cout << "| " << binance::getQuantityStepSize(exchange);
     } else if (answer == "3") {
         // setSpotSettings()
-        string API_Key, API_Secret, symbol, marginType, assetMode, positionMode;
+        string API_Key, API_Secret, exchange, marginType, assetMode, positionMode;
         int leverage;
         cout << "| Enter API Key: "; cin >> API_Key;
         cout << "| Enter API Secret: "; cin >> API_Secret;
-        cout << "| Enter Symbol (): "; cin >> symbol;
+        cout << "| Enter Exchange (): "; cin >> exchange;
         cout << "| Enter Margin Type (): "; cin >> marginType;
         cout << "| Enter Asset Mode (): "; cin >> assetMode;
         cout << "| Enter Position Mode (): "; cin >> positionMode;
@@ -136,7 +136,7 @@ int main() {
         cin.get();
 
 
-        vector<WebResponse> result = binance::setFuturesSettings(API_Key, API_Secret, symbol, marginType, assetMode, positionMode);
+        vector<WebResponse> result = binance::setFuturesSettings(API_Key, API_Secret, exchange, marginType, assetMode, positionMode);
 
         cout << endl;
         cout << "|| Result: " << endl;
@@ -150,11 +150,11 @@ int main() {
         }
     } else if (answer == "4") {
         // setFuturesSettings()
-        string API_Key, API_Secret, symbol, marginType, assetMode, positionMode;
+        string API_Key, API_Secret, exchange, marginType, assetMode, positionMode;
         int leverage;
         cout << "| Enter API Key: "; cin >> API_Key;
         cout << "| Enter API Secret: "; cin >> API_Secret;
-        cout << "| Enter Symbol (e.g. BTCUSDT): "; cin >> symbol;
+        cout << "| Enter Exchange (e.g. BTC/USDC): "; cin >> exchange;
         cout << "| Enter Margin Type (ISOLATED/CROSSED): "; cin >> marginType;
         cout << "| Enter Asset Mode (false/true): "; cin >> assetMode;
         cout << "| Enter Position Mode (true/false): "; cin >> positionMode;
@@ -166,7 +166,7 @@ int main() {
         cin.get();
 
 
-        vector<WebResponse> result = binance::setFuturesSettings(API_Key, API_Secret, symbol, marginType, assetMode, positionMode, leverage);
+        vector<WebResponse> result = binance::setFuturesSettings(API_Key, API_Secret, exchange, marginType, assetMode, positionMode, leverage);
 
         cout << endl;
         cout << "|| Result: " << endl;
@@ -180,10 +180,10 @@ int main() {
         }
     } else if (answer == "5") {
         // placeSpotOrder()
-        string API_Key, API_Secret, symbol, side, orderType, quantity, Lprice, LtimeInForce;
+        string API_Key, API_Secret, exchange, side, orderType, quantity, Lprice, LtimeInForce;
         cout << "| Enter API Key: "; cin >> API_Key;
         cout << "| Enter API Secret: "; cin >> API_Secret;
-        cout << "| Enter Symbol (): "; cin >> symbol;
+        cout << "| Enter Exchange (): "; cin >> exchange;
         cout << "| Enter Side (): "; cin >> side;
         cout << "| Enter Order Type (): "; cin >> orderType;
         cout << "| Enter Quantity (): "; cin >> quantity;
@@ -196,7 +196,7 @@ int main() {
         cin.get();
 
 
-        WebResponse result = binance::placeSpotOrder(API_Key, API_Secret, symbol, side, orderType, quantity, Lprice, LtimeInForce);
+        WebResponse result = binance::placeSpotOrder(API_Key, API_Secret, exchange, side, orderType, quantity, Lprice, LtimeInForce);
 
         cout << endl;
         cout << "|| Result: " << endl;
@@ -206,12 +206,12 @@ int main() {
         cout << "| WebResponse errorMsg: " << result.errorMsg << endl;
     } else if (answer == "6") {
         // placeFuturesOrder()
-        string API_Key, API_Secret, orderId, symbol, orderType, side, positionSide;
+        string API_Key, API_Secret, orderId, exchange, orderType, side, positionSide;
         double quantity;
         cout << "| Enter API Key: "; cin >> API_Key;
         cout << "| Enter API Secret: "; cin >> API_Secret;
         cout << "| Enter Order ID (e.g. OR_1): "; cin >> orderId;
-        cout << "| Enter Symbol (e.g. BTCUSDT): "; cin >> symbol;
+        cout << "| Enter Exchange (e.g. BTC/USDC): "; cin >> exchange;
         cout << "| Enter Order Type (e.g MARKET): "; cin >> orderType;
         cout << "| Enter Side (BUY/SELL): "; cin >> side;
         cout << "| Enter Quantity (e.g. 1.0): "; cin >> quantity;
@@ -223,7 +223,7 @@ int main() {
         cin.get();
 
 
-        WebResponse result = binance::placeFuturesOrder(API_Key, API_Secret, orderId, symbol, orderType, side, quantity, positionSide); 
+        WebResponse result = binance::placeFuturesOrder(API_Key, API_Secret, orderId, exchange, orderType, side, quantity, positionSide); 
 
         cout << endl;
         cout << "|| Result: " << endl;
@@ -233,12 +233,12 @@ int main() {
         cout << "| WebResponse errorMsg: " << result.errorMsg << endl;
     } else if (answer == "7") {
         // setTPOrSL()
-        string API_Key, API_Secret, orderId, symbol, orderType, side, positionSide, timeInForce;
+        string API_Key, API_Secret, orderId, exchange, orderType, side, positionSide, timeInForce;
         double quantity, stopPrice;
         cout << "| Enter API Key: "; cin >> API_Key;
         cout << "| Enter API Secret: "; cin >> API_Secret;
         cout << "| Enter Order ID (e.g. TP_1-SL_1): "; cin >> orderId;
-        cout << "| Enter Symbol (e.g. BTCUSDT): "; cin >> symbol;
+        cout << "| Enter Exchange (e.g. BTC/USDC): "; cin >> exchange;
         cout << "| Enter Order Type (e.g. TAKE_PROFIT_MARKET-STOP_MARKET): "; cin >> orderType;
         cout << "| Enter Side (BUY/SELL): "; cin >> side;
         cout << "| Enter Quantity (e.g. 1.0): "; cin >> quantity;
@@ -252,7 +252,7 @@ int main() {
         cin.get();
 
 
-        WebResponse result = binance::setTPOrSL(API_Key, API_Secret, orderId, symbol, orderType, side, quantity, stopPrice, positionSide, timeInForce);
+        WebResponse result = binance::setTPOrSL(API_Key, API_Secret, orderId, exchange, orderType, side, quantity, stopPrice, positionSide, timeInForce);
 
         cout << endl;
         cout << "|| Result: " << endl;
@@ -262,11 +262,11 @@ int main() {
         cout << "| WebResponse errorMsg: " << result.errorMsg << endl;
     } else if (answer == "8") {
         // cancelOrder()
-        string API_Key, API_Secret, orderId, symbol;
+        string API_Key, API_Secret, orderId, exchange;
         cout << "| Enter API Key: "; cin >> API_Key;
         cout << "| Enter API Secret: "; cin >> API_Secret;
         cout << "| Enter Order ID (e.g. OR_1-TP_1-SL_1): "; cin >> orderId;
-        cout << "| Enter Symbol (e.g. BTCUSDT): "; cin >> symbol;
+        cout << "| Enter Exchange (e.g. BTC/USDC): "; cin >> exchange;
         cout << endl;
 
         cout << "[Press Enter To Continue]";
@@ -274,7 +274,7 @@ int main() {
         cin.get();
 
 
-        WebResponse result = binance::cancelOrder(API_Key, API_Secret, orderId, symbol);
+        WebResponse result = binance::cancelOrder(API_Key, API_Secret, orderId, exchange);
 
         cout << endl;
         cout << "|| Result: " << endl;

@@ -2,17 +2,17 @@ import requests
 import csv
 import sys
 
-# Script symbol timeframe candleDataLength
+# Script exchange timeframe candleDataLength
 n = len(sys.argv)
 if (n != 4):
     print("Python Error")
     exit(1)
 
-symbol = sys.argv[1]
+exchange = sys.argv[1]
 timeframe = sys.argv[2]
 candleDataLength = sys.argv[3]
 
-url = f"https://api.binance.com/api/v3/klines?symbol={symbol}&interval={timeframe}&limit={candleDataLength}"
+url = f"https://api.binance.com/api/v3/klines?symbol={exchange}&interval={timeframe}&limit={candleDataLength}"
 response = requests.get(url)
 data = response.json()
 

@@ -299,9 +299,9 @@ namespace order {
     }
 
 
-    std::string returnStatus(const std::vector<entry>& positions, const std::string& symbol, const std::string& timeframe, const float& balance, const int& checkCount, const int& networkErrorCount, const int returnEntryInfo = 0, const bool returnStatistics = true) {
+    std::string returnStatus(const std::vector<entry>& positions, const std::string& exchange, const std::string& timeframe, const float& balance, const int& checkCount, const int& networkErrorCount, const int returnEntryInfo = 0, const bool returnStatistics = true) {
         // Input Check
-        if (symbol.empty() || timeframe.empty()) {
+        if (exchange.empty() || timeframe.empty()) {
             return "";
         }
 
@@ -318,7 +318,7 @@ namespace order {
         statusData = "\n\n";
         statusData += "Status\n";
         statusData += "========================\n";
-        statusData += "Symbol: " + symbol + '\n';
+        statusData += "Exchange: " + exchange + '\n';
         statusData += "Timeframe: " + timeframe + "\n";
         statusData += "Number of Positions: " + std::to_string(positions.size()) + '\n';
         statusData += '\n';

@@ -24,14 +24,17 @@ int main() {
     cin >> answer;
 
     vector<Candle> chartData;
-    string symbol = "BTCUSDC";
+    string exchange = "BTC/USDC";
     string timeframe = "1m";
     string backtestTime = "1D";
+
+    string baseCurrency = exchange.substr(0, exchange.find("/"));  // Return character before "/" in "exchange"
+    string quoteCurrency = exchange.substr(exchange.find("/") + 1);  // Return character after "/" in "exchange"
 
     settings_EMA settings_ema;
     settings_MACD settings_macd;
 
-    const string apiAddr = "https://api.binance.com/api/v3/klines?symbol=" + symbol + "&interval=" + timeframe + "&limit=" + "900";
+    const string apiAddr = "https://api.binance.com/api/v3/klines?symbol=" + baseCurrency + quoteCurrency + "&interval=" + timeframe + "&limit=" + "900";
 
     // Settings
     settings_ema.period = 9;
@@ -42,7 +45,7 @@ int main() {
 
     cout << endl << endl;
     cout << "|| Parameters Setted To:" << endl;
-    cout << "| Symbol: " << symbol << endl;
+    cout << "| Exchange: " << exchange << endl;
     cout << "| Timeframe: " << timeframe << endl;
     cout << "| Backtest Time: " << backtestTime << endl;
     cout << endl;
@@ -84,7 +87,7 @@ int main() {
             this_thread::sleep_for(chrono::seconds(15));  // Check every 15 seconds
         }
     } else if (answer == "1" || answer == "Backtest") {
-        chartData = getUnlimitedChartData(symbol, timeframe, backtestTime);
+        chartData = getUnlimitedChartData(exchange, timeframe, backtestTime);
 
         vector<double> candleCloses;
         for (const auto& c : chartData) {

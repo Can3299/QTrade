@@ -19,6 +19,7 @@ Plans are listed according to priority and estimated timeline.
 - [ ] 🟡 The `getQuantityStepSize` has been rewritten to be compatible with the `QTrade/src/include/order/platform/Binance/binance.hpp` header.
 - [ ] 🟡 The parameters of the functions in `QTrade/tests/include/order/platform/Binance/binance.hpp` have been changed to more suitable variable types.
 - [x] 🟡 All functions within `QTrade/src/include/order/order.hpp` have been checked.
-- [ ] 🟡 Variables defined as "btc/usdc" were renamed `exchange`, while variables defined only as "usdc" were renamed `symbol`.
+- [x] 🟡 Variables defined as "btc/usdc" were renamed `exchange`, while variables defined only as "usdc" were renamed `symbol`.
+- [ ] 🟢 Add examples to all questions in `QTrade/tests/include/General/network/networkTest.cpp`.
 - [ ] 🟢 In `QTrade/src/include/order/order.hpp`, define the profit and loss variables for each transaction.
 - [ ] 🟡 `checkCount` and `networkErrorCount` are defined as `size_t` variables in all files.

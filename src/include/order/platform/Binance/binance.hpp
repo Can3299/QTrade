@@ -87,7 +87,7 @@ namespace binance {
             if (marketType == Spot) {
                 if (jBalance.contains("balances")) {
                     for (const auto& assets : jBalance["balances"]) {
-                        if ((symbol.find("USDC") != std::string::npos && assets["asset"] == "USDC") || (symbol.find("USDT") != std::string::npos && assets["asset"] == "USDT")) {
+                        if (assets["asset"] == symbol) {
                             balance = std::stod(assets["free"].get<std::string>());
                             balance += std::stod(assets["locked"].get<std::string>());
                         }
@@ -96,7 +96,7 @@ namespace binance {
             } else if (marketType == Futures) {
                 if (jBalance.contains("assets")) {
                     for (const auto& assets : jBalance["assets"]) {
-                        if ((symbol.find("USDC") != std::string::npos && assets["asset"] == "USDC") || (symbol.find("USDT") != std::string::npos && assets["asset"] == "USDT")) {
+                        if (assets["asset"] == symbol) {
                             balance = std::stod(assets["walletBalance"].get<std::string>());
                         }
                     }
@@ -139,7 +139,7 @@ namespace binance {
             if (marketType == Spot) {
                 if (jBalance.contains("balances")) {
                     for (const auto& assets : jBalance["balances"]) {
-                        if ((symbol.find("USDC") != std::string::npos && assets["asset"] == "USDC") || (symbol.find("USDT") != std::string::npos && assets["asset"] == "USDT")) {
+                        if (assets["asset"] == symbol) {
                             if (marginType == marginKind::Total) {
                                 margin = std::stod(assets["free"].get<std::string>());
                                 margin += std::stod(assets["locked"].get<std::string>());
@@ -157,7 +157,7 @@ namespace binance {
             } else if (marketType == Futures) {
                 if (jBalance.contains("assets")) {
                     for (const auto& assets : jBalance["assets"]) {
-                        if ((symbol.find("USDC") != std::string::npos && assets["asset"] == "USDC") || (symbol.find("USDT") != std::string::npos && assets["asset"] == "USDT")) {
+                        if (assets["asset"] == symbol) {
                             if (marginType == marginKind::Total) {
                                 margin = std::stod(assets["walletBalance"].get<std::string>());
 
@@ -181,9 +181,13 @@ namespace binance {
     }
 
     // https://fapi.binance.com/fapi/v1/exchangeInfo
-    double getQuantityStepSize(const std::string& symbol) {
+    double getQuantityStepSize(std::string exchange) {
         double stepSize;
         std::string readBuffer;
+
+        if (exchange.find("/") != std::string::npos) {
+            exchange.erase(exchange.find("/"), 1);
+        }
 
         CURL* curl;
         CURLcode res;
@@ -212,7 +216,7 @@ namespace binance {
 
                 if (j.contains("symbols") && j["symbols"].is_array() && !j["symbols"].empty()) {
                     for(const auto& c : j["symbols"]) {
-                        if (c.contains("symbol") && !c["symbol"].empty() && c["symbol"] == symbol) {
+                        if (c.contains("symbol") && !c["symbol"].empty() && c["symbol"] == exchange) {
                             if (c.contains("filters") && c["filters"].is_array() && !c["filters"].empty()) {
                                 for (const auto& d : c["filters"]) {
                                     if (d.contains("stepSize")) {
@@ -242,12 +246,12 @@ namespace binance {
     }
 
 
-    std::vector<WebResponse> setSpotSettings(const std::string& API_key, const std::string& API_Secret, std::string& symbol, std::string marginType = "ISOLATED", std::string assetMode = "false", std::string positionMode = "true") {
+    std::vector<WebResponse> setSpotSettings(const std::string& API_key, const std::string& API_Secret, std::string exchange, std::string marginType = "ISOLATED", std::string assetMode = "false", std::string positionMode = "true") {
         writeLogFile({"ERROR", "BINANCE placeSpotOrder", "placeSpotOrder function is unavailable."});
         exit(1);
     }
 
-    std::vector<WebResponse> setFuturesSettings(const std::string& API_key, const std::string& API_Secret, std::string& symbol, std::string marginType = "ISOLATED", std::string assetMode = "false", std::string positionMode = "true", int leverage = 10) {  // marginType = ISOLATED/CROSSED | assetMode = "true": Multi-Assets Mode(Only In Cross Marjin)/"false": Single-Asset Mode | positionMode = "true": Hedge Mode/"false": One-way Mode | leverage = 0-125
+    std::vector<WebResponse> setFuturesSettings(const std::string& API_key, const std::string& API_Secret, std::string exchange, std::string marginType = "ISOLATED", std::string assetMode = "false", std::string positionMode = "true", int leverage = 10) {  // marginType = ISOLATED/CROSSED | assetMode = "true": Multi-Assets Mode(Only In Cross Marjin)/"false": Single-Asset Mode | positionMode = "true": Hedge Mode/"false": One-way Mode | leverage = 0-125
         writeLogFile({"INFO", "BINANCE setFuturesSettings", "setFuturesSettings used"});
         const std::string baseUrl = "https://fapi.binance.com";
         const std::string marginEndPoint = "/fapi/v1/marginType";
@@ -255,12 +259,16 @@ namespace binance {
         const std::string positionEndPoint = "/fapi/v1/positionSide/dual";
         const std::string leverageEndPoint = "/fapi/v1/leverage";
 
+        if (exchange.find("/") != std::string::npos) {
+            exchange.erase(exchange.find("/"), 1);
+        }
+
         std::vector<WebResponse> responses;
         long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 
         // Set margin type (ISOLATED or CROSSED)
         {
-            std::string query = "symbol=" + symbol + 
+            std::string query = "symbol=" + exchange + 
                 "&marginType=" + marginType + 
                 "&timestamp=" + std::to_string(timestamp);
             const std::string signature = hmac_sha256(API_Secret, query);
@@ -285,7 +293,7 @@ namespace binance {
 
         // Set leverage (1 - 125)
         {
-            std::string query = "symbol=" + symbol + 
+            std::string query = "symbol=" + exchange + 
                 "&leverage=" + std::to_string(leverage) + 
                 "&timestamp=" + std::to_string(timestamp);
             const std::string signature = hmac_sha256(API_Secret, query);
@@ -308,22 +316,26 @@ namespace binance {
 
 
     // https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/trading-requests
-    WebResponse placeSpotOrder(const std::string& API_key, const std::string& API_Secret, std::string& symbol, std::string side, std::string orderType, std::string quantity, std::string Lprice = "", std::string LtimeInForce = "") {  // side = BUY/SELL | orderType = MARKET/LIMIT | Lprice = ONLY_FOR_LIMIT | LtimeInForce = ONLY_FOR_LIMIT
+    WebResponse placeSpotOrder(const std::string& API_key, const std::string& API_Secret, std::string exchange, std::string side, std::string orderType, std::string quantity, std::string Lprice = "", std::string LtimeInForce = "") {  // side = BUY/SELL | orderType = MARKET/LIMIT | Lprice = ONLY_FOR_LIMIT | LtimeInForce = ONLY_FOR_LIMIT
         writeLogFile({"ERROR", "BINANCE placeSpotOrder", "placeSpotOrder function is unavailable."});
         exit(1);
     }
 
     // https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/rest-api
-    WebResponse placeFuturesOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string& symbol, std::string orderType, std::string side,  double quantity, std::string positionSide = "BOTH") {  // side = BUY/SELL | positionSide = BOTH/LONG/SHORT | 
+    WebResponse placeFuturesOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange, std::string orderType, std::string side,  double quantity, std::string positionSide = "BOTH") {  // side = BUY/SELL | positionSide = BOTH/LONG/SHORT | 
         writeLogFile({"INFO", "BINANCE placeFuturesOrder", "placeFuturesOrder used"});
         std::string baseUrl = "https://fapi.binance.com";
         std::string endPoint = "/fapi/v1/order";
+
+        if (exchange.find("/") != std::string::npos) {
+            exchange.erase(exchange.find("/"), 1);
+        }
 
 
         WebResponse response;
         long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
         std::string query = "newClientOrderId=" + orderId + 
-            "&symbol=" + symbol + 
+            "&symbol=" + exchange + 
             "&side=" + side + 
             "&type=" + orderType + 
             "&positionSide=" + positionSide + 
@@ -345,7 +357,7 @@ namespace binance {
         return response;
     }
 
-    WebResponse setTPOrSL(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string& symbol, std::string orderType, std::string side, double quantity, double stopPrice, std::string positionSide = "BOTH", std::string timeInForce = "GTC") {  // stopPrice = TRIGGER_PRICE | timeInForce = GTC/IOC/FOK
+    WebResponse setTPOrSL(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange, std::string orderType, std::string side, double quantity, double stopPrice, std::string positionSide = "BOTH", std::string timeInForce = "GTC") {  // stopPrice = TRIGGER_PRICE | timeInForce = GTC/IOC/FOK
         writeLogFile({"INFO", "BINANCE setTPOrSL", "setTPOrSL used"});
         // For TP: TAKE_PROFIT_MARKET
         // For SL: STOP_MARKET
@@ -353,10 +365,15 @@ namespace binance {
         std::string endPoint = "/fapi/v1/order";
 
 
+        if (exchange.find("/") != std::string::npos) {
+            exchange.erase(exchange.find("/"), 1);
+        }
+
+
         WebResponse response;
         long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
         std::string query = "newClientOrderId=" + orderId + 
-            "&symbol=" + symbol + 
+            "&symbol=" + exchange + 
             "&type=" + orderType + 
             "&side=" + side + 
             "&positionSide=" + positionSide + 
@@ -381,17 +398,23 @@ namespace binance {
     }
 
 
-    WebResponse cancelOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string& symbol) {
+    WebResponse cancelOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange) {
         writeLogFile({"INFO", "BINANCE cancelOrder", "cancelOrder used"});
         // Can only be used in open orders/Could not be used in filled orders.
         std::string baseUrl = "https://fapi.binance.com";
         std::string endPoint = "/fapi/v1/order";
 
 
+        if (exchange.find("/") != std::string::npos) {
+            exchange.erase(exchange.find("/"), 1);
+
+        }
+
+
         WebResponse response;
         long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
         std::string query = "origClientOrderId=" + orderId + 
-            "&symbol=" + symbol + 
+            "&symbol=" + exchange + 
             "&timestamp="+ std::to_string(timestamp);
 
         const std::string signature = hmac_sha256(API_Secret, query);
