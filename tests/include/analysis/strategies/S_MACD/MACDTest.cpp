@@ -43,7 +43,7 @@ int main() {
     sMACD::entryProtection entryProtectionRules_smacd;
     order::entryProtection entryProtectionRules_order;
 
-    const string apiAddr = "https://api.binance.com/api/v3/klines?symbol=" + exchange + "&interval=" + timeframe + "&limit=" + "1000";
+    const string apiAddr = "https://api.binance.com/api/v3/klines?symbol=" + baseCurrency + quoteCurrency + "&interval=" + timeframe + "&limit=" + "1000";
 
     // Settings
     defaultOrderSettings.quantity = 0.0;
