@@ -1,0 +1,416 @@
+#pragma once
+#include <string>
+#include <vector>
+
+#include "network.hpp"
+#include "ExtraLog.hpp"
+#include "order/platform/platform.h"
+
+
+// Binance / https://www.binance.com/en/binance-api
+
+// Test Result(QTrade/test/include/tests/binanceTest.cpp)
+// OLD
+// 8:36pm(UTC)  August(8), 13, 2025
+// 1(getBalance): OK
+// 2(placeSpotOrder): Not Active
+// 3(placeFuturesOrder): OK
+// 4(setTPOrSL): OK(tp) OK(sl)
+// 5(setFuturesSettings): OK
+// 6(cancelOrder): OK(tp) OK(sl)
+// 7(closeOrder): Not Active
+
+// Order Binance API
+namespace binance {
+    inline constexpr const char* name = "Binance";
+    inline constexpr const char* developer = "QTrade";
+    inline constexpr const char* version = "1.0.0";
+    inline constexpr const char* lastUpdateTime = "2025-10-08";
+
+
+    WebResponse checkResponse (const WebResponse& response) {
+        WebResponse result = response;
+
+        if (!result.body.empty()) {
+            try {
+                json status = json::parse(result.body);
+
+                if (!status.contains("code") || !status.contains("msg") || status.contains("orderId")) {
+                    result.success = true;
+                }
+            } catch(const json::parse_error& e) {
+                result.success = false;
+            }
+
+            // If Result is HTML Page
+            if (result.body.find("<html>") != std::string::npos && result.body.find("</html>") != std::string::npos) {
+                result.success = false;
+            }
+        }
+
+        if (result.body.empty() || !result.errorMsg.empty()) {
+            result.success = false;
+        }
+
+
+        return result;
+    }
+
+
+    double getBalance(const std::string& API_Key, const std::string& API_Secret, const std::string& symbol, const marketKind& marketType) {
+        // Spot
+        std::string sBaseUrl = "https://api.binance.com";
+        std::string sEndPoint = "/api/v3/account";
+        // Futures
+        std::string fBaseUrl = "https://fapi.binance.com";
+        std::string fEndPoint = "/fapi/v3/account";
+
+
+        WebResponse response;
+        double balance = 0.0;
+        long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        std::string query = "timestamp=" + std::to_string(timestamp);
+
+        std::string signature = hmac_sha256(API_Secret, query);
+
+        response = sendSignedRequest("GET", API_Key, ((marketType == marketKind::Spot) ? sBaseUrl + sEndPoint : fBaseUrl + fEndPoint), query, signature);
+
+
+        // Check Response
+        response = checkResponse(response);
+
+
+        if (response.success) {
+            writeLogFile({"INFO", "BINANCE getBalance", "The balance was successfully received"});
+            json jBalance = json::parse(response.body);
+
+            if (marketType == Spot) {
+                if (jBalance.contains("balances")) {
+                    for (const auto& assets : jBalance["balances"]) {
+                        if ((symbol.find("USDC") != std::string::npos && assets["asset"] == "USDC") || (symbol.find("USDT") != std::string::npos && assets["asset"] == "USDT")) {
+                            balance = std::stod(assets["free"].get<std::string>());
+                            balance += std::stod(assets["locked"].get<std::string>());
+                        }
+                    }
+                }
+            } else if (marketType == Futures) {
+                if (jBalance.contains("assets")) {
+                    for (const auto& assets : jBalance["assets"]) {
+                        if ((symbol.find("USDC") != std::string::npos && assets["asset"] == "USDC") || (symbol.find("USDT") != std::string::npos && assets["asset"] == "USDT")) {
+                            balance = std::stod(assets["walletBalance"].get<std::string>());
+                        }
+                    }
+                }
+            }
+        } else {
+            writeLogFile({"WARNING", "BINANCE getBalance", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+        }
+
+
+        return balance;
+    }
+
+    double getMargin(const std::string& API_Key, const std::string& API_Secret, const std::string& symbol, const marketKind& marketType, const marginKind& marginType) {
+        // Spot
+        std::string sBaseUrl = "https://api.binance.com";
+        std::string sEndPoint = "/api/v3/account";
+        // Futures
+        std::string fBaseUrl = "https://fapi.binance.com";
+        std::string fEndPoint = "/fapi/v3/account";
+
+
+        WebResponse response;
+        double margin = 0.0;
+        long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        std::string query = "timestamp=" + std::to_string(timestamp);
+
+        std::string signature = hmac_sha256(API_Secret, query);
+
+        response = sendSignedRequest("GET", API_Key, ((marketType == marketKind::Spot) ? sBaseUrl + sEndPoint : fBaseUrl + fEndPoint), query, signature);
+
+
+        // Check Response
+        response = checkResponse(response);
+
+        if (response.success) {
+            writeLogFile({"INFO", "BINANCE getBalance", "The balance was successfully received"});
+            json jBalance = json::parse(response.body);
+
+            if (marketType == Spot) {
+                if (jBalance.contains("balances")) {
+                    for (const auto& assets : jBalance["balances"]) {
+                        if ((symbol.find("USDC") != std::string::npos && assets["asset"] == "USDC") || (symbol.find("USDT") != std::string::npos && assets["asset"] == "USDT")) {
+                            if (marginType == marginKind::Total) {
+                                margin = std::stod(assets["free"].get<std::string>());
+                                margin += std::stod(assets["locked"].get<std::string>());
+
+                            } else if (marginType == marginKind::Available) {
+                                margin = std::stod(assets["free"].get<std::string>());
+
+                            } else if (marginType == marginKind::Locked) {
+                                margin += std::stod(assets["locked"].get<std::string>());
+
+                            }
+                        }
+                    }
+                }
+            } else if (marketType == Futures) {
+                if (jBalance.contains("assets")) {
+                    for (const auto& assets : jBalance["assets"]) {
+                        if ((symbol.find("USDC") != std::string::npos && assets["asset"] == "USDC") || (symbol.find("USDT") != std::string::npos && assets["asset"] == "USDT")) {
+                            if (marginType == marginKind::Total) {
+                                margin = std::stod(assets["walletBalance"].get<std::string>());
+
+                            } else if (marginType == marginKind::Available) {
+                                margin = std::stod(assets["availableBalance"].get<std::string>());
+
+                            } else if (marginType == marginKind::Locked) {
+                                margin = std::stod(assets["initialMargin"].get<std::string>());
+
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            writeLogFile({"WARNING", "BINANCE getBalance", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+        }
+
+
+        return margin;
+    }
+
+    // https://fapi.binance.com/fapi/v1/exchangeInfo
+    double getQuantityStepSize(const std::string& symbol) {
+        double stepSize;
+        std::string readBuffer;
+
+        CURL* curl;
+        CURLcode res;
+
+        curl_global_init(CURL_GLOBAL_ALL);
+        curl = curl_easy_init();
+
+        if (curl) {
+            curl_easy_setopt(curl, CURLOPT_URL, "https://fapi.binance.com/fapi/v1/exchangeInfo");
+            curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
+            curl_easy_setopt(curl, CURLOPT_WRITEDATA, &readBuffer);
+
+            res = curl_easy_perform(curl);
+            curl_easy_cleanup(curl);
+
+            if (res != CURLE_OK) {
+                writeLogFile({"WARNING", "BINANCE getQuantityStepSize", curl_easy_strerror(res)});
+                std::cerr << "cURL Error: " << curl_easy_strerror(res) << std::endl;
+                return 0;
+            }
+        }
+
+        if (!readBuffer.empty()){
+            try {
+                json j = json::parse(readBuffer);
+
+                if (j.contains("symbols") && j["symbols"].is_array() && !j["symbols"].empty()) {
+                    for(const auto& c : j["symbols"]) {
+                        if (c.contains("symbol") && !c["symbol"].empty() && c["symbol"] == symbol) {
+                            if (c.contains("filters") && c["filters"].is_array() && !c["filters"].empty()) {
+                                for (const auto& d : c["filters"]) {
+                                    if (d.contains("stepSize")) {
+                                        stepSize = std::stod(d["stepSize"].get<std::string>());
+                                        writeLogFile({"INFO", "BINANCE getQuantityStepSize", "The Step Size was successfully Founded."});
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // When not changed
+                    if (stepSize == 0.0) {
+                        writeLogFile({"WARNING", "BINANCE getQuantityStepSize", "Could not get Step Size"});
+                        return 0.0;
+                    }
+
+                    return stepSize;
+                }
+            } catch(const std::exception& e) {
+                writeLogFile({"WARNING", "BINANCE getQuantityStepSize", "Json parse failure"});
+                return 0;
+            }
+        }
+        return 0;
+    }
+
+
+    std::vector<WebResponse> setSpotSettings(const std::string& API_key, const std::string& API_Secret, std::string& symbol, std::string marginType = "ISOLATED", std::string assetMode = "false", std::string positionMode = "true") {
+        writeLogFile({"ERROR", "BINANCE placeSpotOrder", "placeSpotOrder function is unavailable."});
+        exit(1);
+    }
+
+    std::vector<WebResponse> setFuturesSettings(const std::string& API_key, const std::string& API_Secret, std::string& symbol, std::string marginType = "ISOLATED", std::string assetMode = "false", std::string positionMode = "true", int leverage = 10) {  // marginType = ISOLATED/CROSSED | assetMode = "true": Multi-Assets Mode(Only In Cross Marjin)/"false": Single-Asset Mode | positionMode = "true": Hedge Mode/"false": One-way Mode | leverage = 0-125
+        writeLogFile({"INFO", "BINANCE setFuturesSettings", "setFuturesSettings used"});
+        const std::string baseUrl = "https://fapi.binance.com";
+        const std::string marginEndPoint = "/fapi/v1/marginType";
+        const std::string assetModeEndPoint = "/fapi/v1/multiAssetsMargin";
+        const std::string positionEndPoint = "/fapi/v1/positionSide/dual";
+        const std::string leverageEndPoint = "/fapi/v1/leverage";
+
+        std::vector<WebResponse> responses;
+        long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+
+        // Set margin type (ISOLATED or CROSSED)
+        {
+            std::string query = "symbol=" + symbol + 
+                "&marginType=" + marginType + 
+                "&timestamp=" + std::to_string(timestamp);
+            const std::string signature = hmac_sha256(API_Secret, query);
+            responses.push_back(sendSignedRequest("POST", API_key, baseUrl + marginEndPoint, query, signature));
+        }
+
+        // Set multi-asset mode (true or false)
+        {
+            std::string query = "multiAssetsMargin=" + assetMode + 
+                "&timestamp=" + std::to_string(timestamp);
+            const std::string signature = hmac_sha256(API_Secret, query);
+            responses.push_back(sendSignedRequest("POST", API_key, baseUrl + assetModeEndPoint, query, signature));
+        }
+
+        // Set position mode (Hedge or One-way)
+        {
+            std::string query = "dualSidePosition=" + positionMode+ 
+                "&timestamp=" + std::to_string(timestamp);
+            const std::string signature = hmac_sha256(API_Secret, query);
+            responses.push_back(sendSignedRequest("POST", API_key, baseUrl + positionEndPoint, query, signature));
+        }
+
+        // Set leverage (1 - 125)
+        {
+            std::string query = "symbol=" + symbol + 
+                "&leverage=" + std::to_string(leverage) + 
+                "&timestamp=" + std::to_string(timestamp);
+            const std::string signature = hmac_sha256(API_Secret, query);
+            responses.push_back(sendSignedRequest("POST", API_key, baseUrl + leverageEndPoint, query, signature));
+        }
+
+
+        // Check Respomses
+        for (size_t i = 0; i < responses.size(); i++) {
+            auto& c = responses[i];
+            c = checkResponse(c);
+
+            if (!c.success) {
+                writeLogFile({"WARNING", "BINANCE setFuturesSettings", "Some issues were found in \"response "+ std::to_string(i) +" \" | ErrorMSG: " + c.errorMsg + " Body: " + c.body});
+            }
+        }
+
+        return responses;
+    }
+
+
+    // https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/trading-requests
+    WebResponse placeSpotOrder(const std::string& API_key, const std::string& API_Secret, std::string& symbol, std::string side, std::string orderType, std::string quantity, std::string Lprice = "", std::string LtimeInForce = "") {  // side = BUY/SELL | orderType = MARKET/LIMIT | Lprice = ONLY_FOR_LIMIT | LtimeInForce = ONLY_FOR_LIMIT
+        writeLogFile({"ERROR", "BINANCE placeSpotOrder", "placeSpotOrder function is unavailable."});
+        exit(1);
+    }
+
+    // https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/rest-api
+    WebResponse placeFuturesOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string& symbol, std::string orderType, std::string side,  double quantity, std::string positionSide = "BOTH") {  // side = BUY/SELL | positionSide = BOTH/LONG/SHORT | 
+        writeLogFile({"INFO", "BINANCE placeFuturesOrder", "placeFuturesOrder used"});
+        std::string baseUrl = "https://fapi.binance.com";
+        std::string endPoint = "/fapi/v1/order";
+
+
+        WebResponse response;
+        long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        std::string query = "newClientOrderId=" + orderId + 
+            "&symbol=" + symbol + 
+            "&side=" + side + 
+            "&type=" + orderType + 
+            "&positionSide=" + positionSide + 
+            "&quantity=" + std::to_string(quantity) + 
+            "&timestamp="+ std::to_string(timestamp);
+
+        const std::string signature = hmac_sha256(API_Secret, query);
+
+
+        response = sendSignedRequest("POST", API_key, baseUrl + endPoint, query, signature);
+
+
+        // Check Response
+        response = checkResponse(response);
+        if (!response.success) {
+            writeLogFile({"WARNING", "BINANCE placeFuturesOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+        }
+
+        return response;
+    }
+
+    WebResponse setTPOrSL(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string& symbol, std::string orderType, std::string side, double quantity, double stopPrice, std::string positionSide = "BOTH", std::string timeInForce = "GTC") {  // stopPrice = TRIGGER_PRICE | timeInForce = GTC/IOC/FOK
+        writeLogFile({"INFO", "BINANCE setTPOrSL", "setTPOrSL used"});
+        // For TP: TAKE_PROFIT_MARKET
+        // For SL: STOP_MARKET
+        std::string baseUrl = "https://fapi.binance.com";
+        std::string endPoint = "/fapi/v1/order";
+
+
+        WebResponse response;
+        long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        std::string query = "newClientOrderId=" + orderId + 
+            "&symbol=" + symbol + 
+            "&type=" + orderType + 
+            "&side=" + side + 
+            "&positionSide=" + positionSide + 
+            "&quantity=" + std::to_string(quantity) + 
+            "&stopPrice=" + std::to_string(stopPrice) + 
+            "&timeInForce=" + timeInForce +
+            "&timestamp="+ std::to_string(timestamp);
+
+        const std::string signature = hmac_sha256(API_Secret, query);
+
+
+        response = sendSignedRequest("POST" ,API_key, baseUrl + endPoint, query, signature);
+
+
+        // Check Response
+        response = checkResponse(response);
+        if (!response.success) {
+            writeLogFile({"WARNING", "BINANCE setTPOrSL", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+        }
+
+        return response;
+    }
+
+
+    WebResponse cancelOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string& symbol) {
+        writeLogFile({"INFO", "BINANCE cancelOrder", "cancelOrder used"});
+        // Can only be used in open orders/Could not be used in filled orders.
+        std::string baseUrl = "https://fapi.binance.com";
+        std::string endPoint = "/fapi/v1/order";
+
+
+        WebResponse response;
+        long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        std::string query = "origClientOrderId=" + orderId + 
+            "&symbol=" + symbol + 
+            "&timestamp="+ std::to_string(timestamp);
+
+        const std::string signature = hmac_sha256(API_Secret, query);
+
+
+        response = sendSignedRequest("DELETE" ,API_key, baseUrl + endPoint, query, signature);
+
+
+        // Check Response
+        response = checkResponse(response);
+        if (!response.success) {
+            writeLogFile({"WARNING", "BINANCE cancelOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+        }
+
+        return response;
+    }
+
+    void closeOrder() {
+        writeLogFile({"ERROR", "BINANCE closeOrder", "closeOrder function is unavailable."});
+        exit(1);
+    }
+}

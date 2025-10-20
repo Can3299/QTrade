@@ -1,0 +1,15 @@
+Arch
+==================
+pacman -S cmake
+pacman -S boost
+pacman -S util-linux  # For getopt command(optional)
+
+
+Debian
+==================
+apt install cmake
+apt install openssl
+apt install libssl-dev
+apt install libboost-all-dev
+apt install libcurl-dev
+apt install util-linux  # For getopt command(optional)

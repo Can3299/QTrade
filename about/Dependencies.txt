@@ -1,0 +1,26 @@
+Arch Based
+==================
+pacman -S cmake
+pacman -S openssl
+pacman -S curl
+pacman -S boost
+pacman -S util-linux  # For getopt command(optional)
+
+
+Debian Based
+==================
+apt install cmake
+apt install openssl
+apt install libssl-dev
+apt install libcurl-dev
+apt install libboost-all-dev
+apt install util-linux  # For getopt command(optional)
+
+
+Fedora Based
+==================
+dnf install cmake
+dnf install openssl-devel
+dnf isntall libcurl-devel
+dnf install boost-devel
+dnf install util-linux  # For getopt command(optional)
