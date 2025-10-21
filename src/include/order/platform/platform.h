@@ -7,10 +7,6 @@
 // ====================
 
 
-enum marketKind {Spot, Futures};
-enum marginKind {Total ,Available, Locked};
-
-
 struct PlatformAPI {
     // Function 1 = getBalance
     std::function<void(

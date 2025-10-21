@@ -28,6 +28,8 @@ namespace binance {
     inline constexpr const char* lastUpdateTime = "2025-10-08";
 
 
+    enum marketKind {Spot, Futures};
+    enum marginKind {Total ,Available, Locked};
     enum Side {Buy, Sell};  // https://developers.binance.com/docs/binance-spot-api-docs/enums#side
     enum PositionSide {Both, Long, Short};  // https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/rest-api#request-parameters
     enum OrderType {Market, Limit, Limit_Maker, Take_Profit, Take_Profit_Limit, Stop_Loss, Stop_Loss_Limit};  // https://developers.binance.com/docs/binance-spot-api-docs/enums#order-types-ordertypes-type
@@ -202,7 +204,7 @@ namespace binance {
         double stepSize = 0.0;
         std::string query;
         
-        if (!exchange.empty()) {
+        if (!exchange.empty() && marketType != marketKind::Futures) {
             query = "symbol=" + exchange;
         }
 

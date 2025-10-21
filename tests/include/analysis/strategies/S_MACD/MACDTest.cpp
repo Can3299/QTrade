@@ -151,9 +151,9 @@ int main() {
         int checkCount = 0;
         int networkErrorCount = 0;
 
-        entryProtectionRules_order.quantityStepSize = binance::getQuantityStepSize(baseCurrency + quoteCurrency);
-        entryProtectionRules_order.balance = binance::getBalance(API_Key, API_Secret, quoteCurrency, marketKind::Futures);
-        binance::setFuturesSettings(API_Key, API_Secret, baseCurrency + quoteCurrency, "ISOLATED", "false", "true", 25);
+        entryProtectionRules_order.quantityStepSize = binance::getQuantityStepSize(baseCurrency + quoteCurrency, binance::marketKind::Spot);
+        entryProtectionRules_order.balance = binance::getBalance(API_Key, API_Secret, quoteCurrency, binance::marketKind::Futures);
+        //binance::setFuturesSettings(API_Key, API_Secret, baseCurrency + quoteCurrency, "ISOLATED", "false", "true", 25);
         if (getMethod == "websocket") {
             string exchangeLower = baseCurrency + quoteCurrency;
             transform(exchangeLower.begin(), exchangeLower.end(), exchangeLower.begin(), ::tolower);
@@ -217,7 +217,8 @@ int main() {
 
                 if (!newPositions.empty()) {
                     for (const auto& c : newPositions) {
-                        const WebResponse entryResponse = binance::placeFuturesOrder(API_Key, API_Secret, "OR_" + to_string(c.index), baseCurrency + quoteCurrency, "MARKET", (c.type == order::entry::direction::Long) ? "BUY" : "SELL", c.quantity, (c.type == order::entry::direction::Long) ? "LONG" : "SHORT");
+                        const WebResponse entryResponse = binance::placeSpotOrder(API_Key, API_Secret, "OR_" + to_string(c.index), exchange, binance::OrderType::Market, ((c.type == order::entry::direction::Long) ? binance::Side::Buy : binance::Side::Sell), c.quantity);
+                        //const WebResponse entryResponse = binance::placeFuturesOrder(API_Key, API_Secret, "OR_" + to_string(c.index), baseCurrency + quoteCurrency, "MARKET", ((c.type == order::entry::direction::Long) ? "BUY" : "SELL"), c.quantity, (c.type == order::entry::direction::Long) ? "LONG" : "SHORT");
                         if (entryResponse.success) {
                             binance::setTPOrSL(API_Key, API_Secret, "TP_" + to_string(c.index), baseCurrency + quoteCurrency, "TAKE_PROFIT_MARKET", (c.type == order::entry::direction::Long) ? "SELL" : "BUY", c.quantity, c.TPPrice, (c.type == order::entry::direction::Long) ? "LONG" : "SHORT");
                             binance::setTPOrSL(API_Key, API_Secret, "SL_" + to_string(c.index), baseCurrency + quoteCurrency, "STOP_MARKET", (c.type == order::entry::direction::Long ) ? "SELL" : "BUY", c.quantity, c.SLPrice, (c.type == order::entry::direction::Long) ? "LONG" : "SHORT");
@@ -248,29 +249,12 @@ int main() {
 
             for (auto& c : positions) {
                 if ((c.status == order::entry::result::TP || c.status == order::entry::result::SL) && c.entryIsOpen == true) {
-                    const WebResponse openOrders = binance::getOpenOrder(API_Key, API_Secret, exchange);
+                    writeLogFile({"INFO", "main", "Getting out of Position | Index: " + to_string(c.index)});
+                    binance::cancelOrder(API_Key, API_Secret, "TP_" + to_string(c.index), baseCurrency + quoteCurrency);
+                    binance::cancelOrder(API_Key, API_Secret, "SL_" + to_string(c.index), baseCurrency + quoteCurrency);
 
-                    if (openOrders.success) {
-                        json data = json::parse(openOrders.body);
-                        bool orderOpen = false;
-
-
-                        for (const auto& order : data) {
-                            if (order["clientOrderId"] == "TP_" + to_string(c.index) && order["clientOrderId"] == "SL_" + to_string(c.index)) {
-                                orderOpen = true;
-
-                            }
-                        }
-
-                        if (!orderOpen) {
-                            writeLogFile({"INFO", "main", "Getting out of Position | Index: " + to_string(c.index)});
-                            binance::cancelOrder(API_Key, API_Secret, "TP_" + to_string(c.index), baseCurrency + quoteCurrency);
-                            binance::cancelOrder(API_Key, API_Secret, "SL_" + to_string(c.index), baseCurrency + quoteCurrency);
-
-                            // Change Is Open
-                            c.entryIsOpen = false;
-                        }
-                    }
+                    // Change Is Open
+                    c.entryIsOpen = false;
                 }
             }
 
