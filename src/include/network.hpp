@@ -29,10 +29,10 @@ namespace net = boost::asio;  // Boost.Asio
 
 
 struct WebResponse {
-    bool success;
-    int64_t httpCode;
-    std::string body;
-    std::string errorMsg;
+    bool success = false;
+    int64_t httpCode = 0;
+    std::string body = "";
+    std::string errorMsg = "";
 };
 
 
@@ -345,10 +345,75 @@ void conncetWebsocket(std::vector<Candle>& chartData, const std::string host, co
 }
 
 
+WebResponse sendRequest(const std::string& httpMethod, const std::string& endpoint, const std::string& query = "", const std::string body = "") {
+    writeLogFile({"INFO", "NETWORK sendRequest", "sendRequest used"});
+    WebResponse response;
+    std::string fullUrl = endpoint;
+    
+    if (!query.empty()) {
+        fullUrl += "?" + query;
+    }
+
+
+    // CURL
+    {
+        CURL* curl = curl_easy_init();
+        if (!curl) {
+            writeLogFile({"WARNING", "NETWORK sendRequest", "CURL init error"});
+
+            response.success = false;
+            return response;
+        };
+
+
+        curl_easy_setopt(curl, CURLOPT_URL, fullUrl.c_str());
+        if (httpMethod == "GET") {
+            // GET Method
+
+        } else if (httpMethod == "POST") {
+            // POST Method
+            curl_easy_setopt(curl, CURLOPT_POST, 1L);
+            curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str());
+
+        } else {
+            // CUSTOM Method
+            curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, httpMethod.c_str());
+
+        }
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response.body);
+
+        curl_easy_setopt(curl, CURLOPT_USERAGENT, "QTrade-network/sendRequest");  // User Agent
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT, 10L);  // 10 second Request Timeout
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+
+        CURLcode res = curl_easy_perform(curl);
+
+        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response.httpCode);
+
+        curl_easy_cleanup(curl);
+
+
+        response.success = (response.httpCode >= 200 && response.httpCode < 300);
+    };
+
+
+    return response;
+}
+
 WebResponse sendSignedRequest(const std::string& httpMethod, const std::string& apiKey, const std::string& endpoint, const std::string& query, const std::string& signature, const std::string body = "") {
     writeLogFile({"INFO", "NETWORK sendSignedRequest", "sendSignedRequest used"});
     WebResponse response;
-    std::string fullUrl = endpoint + "?" + query + "&signature=" + signature;
+    std::string fullUrl = endpoint;
+
+    if (!query.empty()) {
+        fullUrl += "?" + query + "&signature=" + signature;
+
+    } else {
+        fullUrl +=  "?signature=" + signature;
+
+    }
 
 
     // CURL
@@ -356,6 +421,8 @@ WebResponse sendSignedRequest(const std::string& httpMethod, const std::string& 
         CURL* curl = curl_easy_init();
         if (!curl) {
             writeLogFile({"WARNING", "NETWORK sendSignedRequest", "CURL init error"});
+
+            response.success = false;
             return response;
         };
 
@@ -387,9 +454,9 @@ WebResponse sendSignedRequest(const std::string& httpMethod, const std::string& 
         curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
         curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
 
-        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response.httpCode);
-
         CURLcode res = curl_easy_perform(curl);
+
+        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response.httpCode);
 
         curl_slist_free_all(headers);
         curl_easy_cleanup(curl);

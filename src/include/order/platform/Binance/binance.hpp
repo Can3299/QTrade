@@ -28,6 +28,11 @@ namespace binance {
     inline constexpr const char* lastUpdateTime = "2025-10-08";
 
 
+    enum Side {Buy, Sell};  // https://developers.binance.com/docs/binance-spot-api-docs/enums#side
+    enum PositionSide {Both, Long, Short};  // https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/rest-api#request-parameters
+    enum OrderType {Market, Limit, Limit_Maker, Take_Profit, Take_Profit_Limit, Stop_Loss, Stop_Loss_Limit};  // https://developers.binance.com/docs/binance-spot-api-docs/enums#order-types-ordertypes-type
+    enum TimeInForce {GTC, IOC, FOK};  // https://developers.binance.com/docs/binance-spot-api-docs/enums#time-in-force-timeinforce
+
     WebResponse checkResponse (const WebResponse& response) {
         WebResponse result = response;
 
@@ -181,38 +186,45 @@ namespace binance {
     }
 
     // https://fapi.binance.com/fapi/v1/exchangeInfo
-    double getQuantityStepSize(std::string exchange) {
-        double stepSize;
-        std::string readBuffer;
+    double getQuantityStepSize(std::string exchange, const marketKind& marketType) {
+        // Spot
+        std::string sBaseUrl = "https://api.binance.com";
+        std::string sEndPoint = "/api/v3/exchangeInfo";
+        // Futures
+        std::string fBaseUrl = "https://fapi.binance.com";
+        std::string fEndPoint = "/fapi/v3/exchangeInfo";
 
         if (exchange.find("/") != std::string::npos) {
             exchange.erase(exchange.find("/"), 1);
         }
 
-        CURL* curl;
-        CURLcode res;
-
-        curl_global_init(CURL_GLOBAL_ALL);
-        curl = curl_easy_init();
-
-        if (curl) {
-            curl_easy_setopt(curl, CURLOPT_URL, "https://fapi.binance.com/fapi/v1/exchangeInfo");
-            curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
-            curl_easy_setopt(curl, CURLOPT_WRITEDATA, &readBuffer);
-
-            res = curl_easy_perform(curl);
-            curl_easy_cleanup(curl);
-
-            if (res != CURLE_OK) {
-                writeLogFile({"WARNING", "BINANCE getQuantityStepSize", curl_easy_strerror(res)});
-                std::cerr << "cURL Error: " << curl_easy_strerror(res) << std::endl;
-                return 0;
-            }
+        WebResponse response;
+        double stepSize = 0.0;
+        std::string query;
+        
+        if (!exchange.empty()) {
+            query = "symbol=" + exchange;
         }
 
-        if (!readBuffer.empty()){
+
+        if (marketType == marketKind::Spot) {
+            response = sendRequest("GET", sBaseUrl + sEndPoint, query);
+
+        } else if (marketType == marketKind::Futures) {
+            response = sendRequest("GET", fBaseUrl + fEndPoint, query);
+
+        }
+
+
+        // Check Response
+        response = checkResponse(response);
+        if (!response.success) {
+            writeLogFile({"WARNING", "BINANCE getOpenOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+        }
+
+        if (response.success) {
             try {
-                json j = json::parse(readBuffer);
+                json j = json::parse(response.body);
 
                 if (j.contains("symbols") && j["symbols"].is_array() && !j["symbols"].empty()) {
                     for(const auto& c : j["symbols"]) {
@@ -245,10 +257,15 @@ namespace binance {
         return 0;
     }
 
+    // https://developers.binance.com/docs/binance-spot-api-docs/rest-api/account-endpoints
     // https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/rest-api/Current-All-Open-Orders
-    WebResponse getOpenOrder(const std::string& API_Key, const std::string& API_Secret, std::string exchange = "") {
-        const std::string baseUrl = "https://fapi.binance.com";
-        const std::string endPoint = "/fapi/v1/openOrders";
+    WebResponse getOpenOrder(const std::string& API_Key, const std::string& API_Secret, const marketKind& marketType, std::string exchange = "") {
+        // Spot
+        std::string sBaseUrl = "https://api.binance.com";
+        std::string sEndPoint = "/api/v3/openOrders";
+        // Futures
+        std::string fBaseUrl = "https://fapi.binance.com";
+        std::string fEndPoint = "/fapi/v1/openOrders";
 
         if (exchange.find("/") != std::string::npos) {
             exchange.erase(exchange.find("/"), 1);
@@ -262,7 +279,7 @@ namespace binance {
         const std::string signature = hmac_sha256(API_Secret, query);
 
 
-        response = sendSignedRequest("GET", API_Key, baseUrl + endPoint, query, signature);
+        response = sendSignedRequest("GET", API_Key, ((marketType == marketKind::Spot) ? sBaseUrl + sEndPoint : fBaseUrl + fEndPoint), query, signature);
 
 
         // Check Response
@@ -275,7 +292,7 @@ namespace binance {
     }
 
 
-    std::vector<WebResponse> setSpotSettings(const std::string& API_key, const std::string& API_Secret, std::string exchange, std::string marginType = "ISOLATED", std::string assetMode = "false", std::string positionMode = "true") {
+    std::vector<WebResponse> setSpotSettings() {
         writeLogFile({"ERROR", "BINANCE placeSpotOrder", "placeSpotOrder function is unavailable."});
         exit(1);
     }
@@ -344,17 +361,82 @@ namespace binance {
     }
 
 
-    // https://developers.binance.com/docs/binance-spot-api-docs/websocket-api/trading-requests
-    WebResponse placeSpotOrder(const std::string& API_key, const std::string& API_Secret, std::string exchange, std::string side, std::string orderType, std::string quantity, std::string Lprice = "", std::string LtimeInForce = "") {  // side = BUY/SELL | orderType = MARKET/LIMIT | Lprice = ONLY_FOR_LIMIT | LtimeInForce = ONLY_FOR_LIMIT
-        writeLogFile({"ERROR", "BINANCE placeSpotOrder", "placeSpotOrder function is unavailable."});
-        exit(1);
+    // https://developers.binance.com/docs/binance-spot-api-docs/rest-api/trading-endpoints
+    WebResponse placeSpotOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange, const OrderType& orderType, const Side& side,  double quantity) {
+        writeLogFile({"INFO", "BINANCE placeSpotOrder", "placeSpotOrder used"});
+        // Spot
+        std::string sBaseUrl = "https://api.binance.com";
+        std::string sEndPoint = "/api/v3/order";
+
+        if (exchange.find("/") != std::string::npos) {
+            exchange.erase(exchange.find("/"), 1);
+        }
+
+
+        WebResponse response;
+        long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        std::string query = "newClientOrderId=" + orderId + 
+            "&symbol=" + exchange + 
+            "&side=";
+            switch (side) {
+                case Side::Buy:
+                    query += "BUY";
+                    break;
+                case Side::Sell:
+                    query += "SELL";
+                    break;
+                default: 
+                    return response;
+            }
+        query += "&type=";
+            switch (orderType) {
+                case OrderType::Market:
+                    query += "MARKET";
+                    break;
+                case OrderType::Limit:
+                    query += "LIMIT";
+                    break;
+                case OrderType::Limit_Maker:
+                    query += "LIMIT_MAKER";
+                    break;
+                case OrderType::Take_Profit:
+                    query += "TAKE_PROFIT";
+                    break;
+                case OrderType::Take_Profit_Limit:
+                    query += "TAKE_PROFIT_LIMIT";
+                    break;
+                case OrderType::Stop_Loss:
+                    query += "STOP_LOSS";
+                    break;
+                case OrderType::Stop_Loss_Limit:
+                    query += "STOP_LOSS_LIMIT";
+                    break;
+                default:
+                    return response;
+            } 
+        query += "&quantity=" + std::to_string(quantity) + 
+            "&timestamp="+ std::to_string(timestamp);
+
+        const std::string signature = hmac_sha256(API_Secret, query);
+
+
+        response = sendSignedRequest("POST", API_key, sBaseUrl + sEndPoint, query, signature);
+
+
+        // Check Response
+        response = checkResponse(response);
+        if (!response.success) {
+            writeLogFile({"WARNING", "BINANCE placeSpotOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+        }
+
+        return response;
     }
 
     // https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/rest-api
-    WebResponse placeFuturesOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange, std::string orderType, std::string side,  double quantity, std::string positionSide = "BOTH") {  // side = BUY/SELL | positionSide = BOTH/LONG/SHORT | 
-        writeLogFile({"INFO", "BINANCE placeFuturesOrder", "placeFuturesOrder used"});
-        const std::string baseUrl = "https://fapi.binance.com";
-        const std::string endPoint = "/fapi/v1/order";
+    WebResponse placeFuturesOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange, std::string orderType, std::string side,  double quantity, std::string positionSide = "BOTH") {
+        // Futures
+        std::string fBaseUrl = "https://fapi.binance.com";
+        std::string fEndPoint = "/fapi/v1/order";
 
         if (exchange.find("/") != std::string::npos) {
             exchange.erase(exchange.find("/"), 1);
@@ -374,7 +456,7 @@ namespace binance {
         const std::string signature = hmac_sha256(API_Secret, query);
 
 
-        response = sendSignedRequest("POST", API_key, baseUrl + endPoint, query, signature);
+        response = sendSignedRequest("POST", API_key, fBaseUrl + fEndPoint, query, signature);
 
 
         // Check Response
