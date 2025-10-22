@@ -127,6 +127,8 @@ int main() {
             return 1;
         }
 
+
+        // Get API Key/SECRET
         vector<string> APICache;
         {
             string line;
@@ -147,13 +149,17 @@ int main() {
         const string API_Key = APICache[0];
         const string API_Secret = APICache[1];
         APICache.clear();
+
+
+        entryProtectionRules_order.quantityStepSize = binance::spot::getQuantityStepSize(exchange);
+        entryProtectionRules_order.balance = binance::spot::getBalance(API_Key, API_Secret, quoteCurrency);
+
         int oldPositionsSize = positions.size();
         int checkCount = 0;
         int networkErrorCount = 0;
 
-        entryProtectionRules_order.quantityStepSize = binance::getQuantityStepSize(baseCurrency + quoteCurrency, binance::marketKind::Spot);
-        entryProtectionRules_order.balance = binance::getBalance(API_Key, API_Secret, quoteCurrency, binance::marketKind::Futures);
-        //binance::setFuturesSettings(API_Key, API_Secret, baseCurrency + quoteCurrency, "ISOLATED", "false", "true", 25);
+        //binance::spot::setOrderSettings();
+
         if (getMethod == "websocket") {
             string exchangeLower = baseCurrency + quoteCurrency;
             transform(exchangeLower.begin(), exchangeLower.end(), exchangeLower.begin(), ::tolower);
@@ -187,9 +193,6 @@ int main() {
             clearScreen();
 
 
-            //entryProtectionRules_order.balance = binance::getBalance(API_Key, API_Secret, symbol, marketKind::MarketFutures);
-
-
             // Analyze Chart
             {
                 analyzeChart(chartData, {true, true, false, true});
@@ -203,7 +206,7 @@ int main() {
             }
 
 
-            // Entry
+            // Real Entry
             if (oldPositionsSize != positions.size()) {
                 vector<order::entry> newPositions;
 
@@ -217,14 +220,13 @@ int main() {
 
                 if (!newPositions.empty()) {
                     for (const auto& c : newPositions) {
-                        const WebResponse entryResponse = binance::placeSpotOrder(API_Key, API_Secret, "OR_" + to_string(c.index), exchange, binance::OrderType::Market, ((c.type == order::entry::direction::Long) ? binance::Side::Buy : binance::Side::Sell), c.quantity);
-                        //const WebResponse entryResponse = binance::placeFuturesOrder(API_Key, API_Secret, "OR_" + to_string(c.index), baseCurrency + quoteCurrency, "MARKET", ((c.type == order::entry::direction::Long) ? "BUY" : "SELL"), c.quantity, (c.type == order::entry::direction::Long) ? "LONG" : "SHORT");
-                        if (entryResponse.success) {
-                            binance::setTPOrSL(API_Key, API_Secret, "TP_" + to_string(c.index), baseCurrency + quoteCurrency, "TAKE_PROFIT_MARKET", (c.type == order::entry::direction::Long) ? "SELL" : "BUY", c.quantity, c.TPPrice, (c.type == order::entry::direction::Long) ? "LONG" : "SHORT");
-                            binance::setTPOrSL(API_Key, API_Secret, "SL_" + to_string(c.index), baseCurrency + quoteCurrency, "STOP_MARKET", (c.type == order::entry::direction::Long ) ? "SELL" : "BUY", c.quantity, c.SLPrice, (c.type == order::entry::direction::Long) ? "LONG" : "SHORT");
-                            
-                        }
                         writeLogFile({"INFO", "main", "Opening New Entry"});
+                        const WebResponse entryResponse = binance::spot::placeOrder(API_Key, API_Secret, "OR_" + to_string(c.index), exchange, ((c.type == order::entry::direction::Long) ? binance::Side::Buy : binance::Side::Sell), binance::OrderType::Market, c.quantity);
+
+                        if (entryResponse.success) {
+                            binance::spot::setTPOrSL(API_Key, API_Secret, "TP-SL_" + to_string(c.index), exchange, ((c.type == order::entry::direction::Long) ? binance::Side::Buy : binance::Side::Sell), c.quantity, c.TPPrice, c.SLPrice, binance::TimeInForce::GTC);
+                        }
+
 
                         // Change Is Open
                         for (auto& p : positions) {
@@ -250,8 +252,7 @@ int main() {
             for (auto& c : positions) {
                 if ((c.status == order::entry::result::TP || c.status == order::entry::result::SL) && c.entryIsOpen == true) {
                     writeLogFile({"INFO", "main", "Getting out of Position | Index: " + to_string(c.index)});
-                    binance::cancelOrder(API_Key, API_Secret, "TP_" + to_string(c.index), baseCurrency + quoteCurrency);
-                    binance::cancelOrder(API_Key, API_Secret, "SL_" + to_string(c.index), baseCurrency + quoteCurrency);
+                    //const WebResponse cancelResponse = binance::spot::cancelOrder();
 
                     // Change Is Open
                     c.entryIsOpen = false;

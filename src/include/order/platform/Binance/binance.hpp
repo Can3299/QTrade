@@ -9,18 +9,7 @@
 
 // Binance / https://www.binance.com/en/binance-api
 
-// Test Result(QTrade/test/include/tests/binanceTest.cpp)
-// OLD
-// 8:36pm(UTC)  August(8), 13, 2025
-// 1(getBalance): OK
-// 2(placeSpotOrder): Not Active
-// 3(placeFuturesOrder): OK
-// 4(setTPOrSL): OK(tp) OK(sl)
-// 5(setFuturesSettings): OK
-// 6(cancelOrder): OK(tp) OK(sl)
-// 7(closeOrder): Not Active
 
-// Order Binance API
 namespace binance {
     inline constexpr const char* name = "Binance";
     inline constexpr const char* developer = "QTrade";
@@ -28,7 +17,8 @@ namespace binance {
     inline constexpr const char* lastUpdateTime = "2025-10-08";
 
 
-    enum marginKind {Total ,Available, Locked};
+    enum MarginKind {Total ,Available, Locked};
+
     enum Side {Buy, Sell};  // https://developers.binance.com/docs/binance-spot-api-docs/enums#side
     enum PositionSide {Both, Long, Short};  // https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/rest-api#request-parameters
     enum OrderType {Market, Limit, Limit_Maker, Take_Profit, Take_Profit_Limit, Stop_Loss, Stop_Loss_Limit};  // https://developers.binance.com/docs/binance-spot-api-docs/enums#order-types-ordertypes-type
@@ -62,6 +52,7 @@ namespace binance {
 
         return result;
     }
+
 
 
     namespace spot {
@@ -105,7 +96,7 @@ namespace binance {
             return balance;
         }
 
-        double getMargin(const std::string& API_Key, const std::string& API_Secret, const std::string& symbol, const marginKind& marginType) {
+        double getMargin(const std::string& API_Key, const std::string& API_Secret, const std::string& symbol, const MarginKind& marginType) {
             // Spot
             std::string sBaseUrl = "https://api.binance.com";
             std::string sEndPoint = "/api/v3/account";
@@ -131,14 +122,14 @@ namespace binance {
                 if (jBalance.contains("balances")) {
                     for (const auto& assets : jBalance["balances"]) {
                         if (assets["asset"] == symbol) {
-                            if (marginType == marginKind::Total) {
+                            if (marginType == MarginKind::Total) {
                                 margin = std::stod(assets["free"].get<std::string>());
                                 margin += std::stod(assets["locked"].get<std::string>());
 
-                            } else if (marginType == marginKind::Available) {
+                            } else if (marginType == MarginKind::Available) {
                                 margin = std::stod(assets["free"].get<std::string>());
 
-                            } else if (marginType == marginKind::Locked) {
+                            } else if (marginType == MarginKind::Locked) {
                                 margin += std::stod(assets["locked"].get<std::string>());
 
                             }
@@ -224,7 +215,7 @@ namespace binance {
 
         // https://developers.binance.com/docs/binance-spot-api-docs/rest-api/trading-endpoints
         WebResponse placeOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange, const Side& orderSide, const OrderType& orderType, const double& quantity) {
-            writeLogFile({"INFO", "BINANCE placeSpotOrder", "placeSpotOrder used"});
+            writeLogFile({"INFO", "BINANCE placeOrder", "placeOrder used"});
             // Spot
             std::string sBaseUrl = "https://api.binance.com";
             std::string sEndPoint = "/api/v3/order";
@@ -287,7 +278,7 @@ namespace binance {
             // Check Response
             response = checkResponse(response);
             if (!response.success) {
-                writeLogFile({"WARNING", "BINANCE placeSpotOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                writeLogFile({"WARNING", "BINANCE placeOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
             return response;
@@ -295,7 +286,7 @@ namespace binance {
 
         // https://developers.binance.com/docs/binance-spot-api-docs/rest-api/trading-endpoints#new-oco---deprecated-trade
         WebResponse setTPOrSL(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange, const Side& orderSide,  const double& quantity, const double& tpPrice, const double& slPrice, const TimeInForce& orderTIF = TimeInForce::GTC) {
-            writeLogFile({"INFO", "BINANCE placeSpotOcoOrder", "placeSpotOcoOrder used"});
+            writeLogFile({"INFO", "BINANCE setTPOrSL", "setTPOrSL used"});
             // Spot
             std::string sBaseUrl = "https://api.binance.com";
             std::string sEndPoint = "/api/v3/order/oco";
@@ -312,10 +303,10 @@ namespace binance {
                 "&side=";
                 switch (orderSide) {
                     case Side::Buy:
-                        query += "BUY";
+                        query += "SELL";
                         break;
                     case Side::Sell:
-                        query += "SELL";
+                        query += "BUY";
                         break;
                     default: 
                         return response;
@@ -349,19 +340,18 @@ namespace binance {
             // Check Response
             response = checkResponse(response);
             if (!response.success) {
-                writeLogFile({"WARNING", "BINANCE placeSpotOcoOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                writeLogFile({"WARNING", "BINANCE setTPOrSL", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
             return response;
         }
 
-        WebResponse cancelOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange) {
+        WebResponse cancelOrder() {
 
         }
 
         void closeOrder() {
-            writeLogFile({"ERROR", "BINANCE closeOrder", "closeOrder function is unavailable."});
-            exit(1);
+
         }
     }
 
@@ -407,7 +397,7 @@ namespace binance {
             return balance;
         }
 
-        double getMargin(const std::string& API_Key, const std::string& API_Secret, const std::string& symbol, const marginKind& marginType) {
+        double getMargin(const std::string& API_Key, const std::string& API_Secret, const std::string& symbol, const MarginKind& marginType) {
             // Futures
             std::string fBaseUrl = "https://fapi.binance.com";
             std::string fEndPoint = "/fapi/v3/account";
@@ -433,13 +423,13 @@ namespace binance {
                 if (jBalance.contains("assets")) {
                     for (const auto& assets : jBalance["assets"]) {
                         if (assets["asset"] == symbol) {
-                            if (marginType == marginKind::Total) {
+                            if (marginType == MarginKind::Total) {
                                 margin = std::stod(assets["walletBalance"].get<std::string>());
 
-                            } else if (marginType == marginKind::Available) {
+                            } else if (marginType == MarginKind::Available) {
                                 margin = std::stod(assets["availableBalance"].get<std::string>());
 
-                            } else if (marginType == marginKind::Locked) {
+                            } else if (marginType == MarginKind::Locked) {
                                 margin = std::stod(assets["initialMargin"].get<std::string>());
 
                             }
@@ -641,7 +631,7 @@ namespace binance {
             // Check Response
             response = checkResponse(response);
             if (!response.success) {
-                writeLogFile({"WARNING", "BINANCE placeFuturesOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                writeLogFile({"WARNING", "BINANCE placeOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
             return response;
