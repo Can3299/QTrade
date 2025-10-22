@@ -25,9 +25,9 @@ int main() {
     cout << "> ";
     cin >> market;
 
-    cout << endl;
-    cout << "|| Select the Function you want to use: " << endl;
+    cout << endl << endl;
     if (market == "0" || market == "spot") {
+        cout << "|| Select the Spot Function you want to use: " << endl;
         cout << "| 0) getBalance(string API_Key, string API_Secret, string symbol)" << endl;
         cout << "| 1) getMargin(string API_Key, string API_Secret, string symbol, marginKind marginType)" << endl;
         cout << "| 2) getQuantityStepSize(string exchange = \"\")" << endl;
@@ -39,11 +39,13 @@ int main() {
         cout << "| 8) closeOrder()" << endl;
 
     } else if (market == "1" || market == "futures") {
+        cout << "|| Select the Futures Function you want to use: " << endl;
 
     } else {
         cout << "Please enter an suitable Market name." << endl;
         return 1;
     }
+    cout << endl;
     cout << "> ";
     cin >> function;
 
@@ -73,8 +75,9 @@ int main() {
     cout << "|  GTC" << endl;
     cout << "|  IOC" << endl;
     cout << "|  FOK" << endl;
+    cout << endl << endl;
 
-    if (market == "spot") {
+    if (market == "0" || market == "spot") {
         if (function == "0") {
             // binance::spot::getBalance()
             string API_Key, API_Secret, symbol;
@@ -284,10 +287,10 @@ int main() {
         } else if (function == "8") {
             // binance::spot::closeOrder()
         }
-    } else if (market == "futures") {
+    } else if (market == "0" || market == "futures") {
 
     } else {
-        cout << "Please enter an suitable Function name." << endl;
+        cout << "Please enter an suitable Market name." << endl;
         return 1;
     }
 

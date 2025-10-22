@@ -56,6 +56,7 @@ namespace binance {
 
 
     namespace spot {
+        // https://developers.binance.com/docs/binance-spot-api-docs/rest-api/account-endpoints
         double getBalance(const std::string& API_Key, const std::string& API_Secret, const std::string& symbol) {
             // Spot
             std::string sBaseUrl = "https://api.binance.com";
@@ -96,6 +97,7 @@ namespace binance {
             return balance;
         }
 
+        // https://developers.binance.com/docs/binance-spot-api-docs/rest-api/account-endpoints
         double getMargin(const std::string& API_Key, const std::string& API_Secret, const std::string& symbol, const MarginKind& marginType) {
             // Spot
             std::string sBaseUrl = "https://api.binance.com";
@@ -154,7 +156,7 @@ namespace binance {
             }
 
             WebResponse response;
-            double stepSize = 0.0;
+            double stepSize = -1.0;
             std::string query;
             
             if (!exchange.empty()) {
@@ -172,9 +174,47 @@ namespace binance {
             }
 
             if (response.success) {
+                try {
+                    json j = json::parse(response.body);
+
+                    if (j.contains("symbols") && j["symbols"].is_array() && !j["symbols"].empty()) {
+                        for (const auto& c : j["symbols"]) {
+                            if (c["symbol"] == exchange && c.contains("filters")) {
+                                for (const auto& x : c["filters"]) {
+                                    // For Limit Orders
+                                    if (x["filterType"] == "LOT_SIZE" && x.contains("stepSize")) {
+                                        stepSize = std::stod(x["stepSize"].get<std::string>());
+                                        break;
+
+                                    }
+
+                                    // For Market Orders
+                                    //if (x["filterType"] == "MARKET_LOT_SIZE" && x.contains("stepSize")) {
+                                    //    stepSize = std::stod(x["stepSize"].get<std::string>());
+                                    //    break;
+                                    //}
+                                }
+                            }
+                        }
+                    }
+                } catch(const std::exception& e) {
+                    writeLogFile({"WARNING", "BINANCE getQuantityStepSize", "Json parse failure"});
+                    return stepSize;
+                }
+                
 
             }
-            return 0;
+
+            // When not changed
+            if (stepSize == -1.0) {
+                writeLogFile({"WARNING", "BINANCE getQuantityStepSize", "Could not get Step Size"});
+                return stepSize;
+            } else {
+                writeLogFile({"INFO", "BINANCE getQuantityStepSize", "The Step Size was successfully Founded."});
+            }
+
+
+            return stepSize;
         }
 
         // https://developers.binance.com/docs/binance-spot-api-docs/rest-api/account-endpoints
@@ -455,7 +495,7 @@ namespace binance {
             }
 
             WebResponse response;
-            double stepSize = 0.0;
+            double stepSize = -1.0;
             std::string query;
             
             if (!exchange.empty()) {
@@ -477,34 +517,43 @@ namespace binance {
                     json j = json::parse(response.body);
 
                     if (j.contains("symbols") && j["symbols"].is_array() && !j["symbols"].empty()) {
-                        for(const auto& c : j["symbols"]) {
-                            if (c.contains("symbol") && !c["symbol"].empty() && c["symbol"] == exchange) {
-                                if (c.contains("filters") && c["filters"].is_array() && !c["filters"].empty()) {
-                                    for (const auto& d : c["filters"]) {
-                                        if (d.contains("stepSize")) {
-                                            stepSize = std::stod(d["stepSize"].get<std::string>());
-                                            writeLogFile({"INFO", "BINANCE getQuantityStepSize", "The Step Size was successfully Founded."});
-                                            break;
-                                        }
+                        for (const auto& c : j["symbols"]) {
+                            if (c["symbol"] == exchange && c.contains("filters")) {
+                                for (const auto& x : c["filters"]) {
+                                    // For Limit Orders
+                                    if (x["filterType"] == "LOT_SIZE" && x.contains("stepSize")) {
+                                        stepSize = std::stod(x["stepSize"].get<std::string>());
+                                        break;
+
                                     }
+
+                                    // For Market Orders
+                                    //if (x["filterType"] == "MARKET_LOT_SIZE" && x.contains("stepSize")) {
+                                    //    stepSize = std::stod(x["stepSize"].get<std::string>());
+                                    //    break;
+                                    //}
                                 }
                             }
                         }
-
-                        // When not changed
-                        if (stepSize == 0.0) {
-                            writeLogFile({"WARNING", "BINANCE getQuantityStepSize", "Could not get Step Size"});
-                            return 0.0;
-                        }
-
-                        return stepSize;
                     }
                 } catch(const std::exception& e) {
                     writeLogFile({"WARNING", "BINANCE getQuantityStepSize", "Json parse failure"});
-                    return 0;
+                    return stepSize;
                 }
+                
+
             }
-            return 0;
+
+            // When not changed
+            if (stepSize == -1.0) {
+                writeLogFile({"WARNING", "BINANCE getQuantityStepSize", "Could not get Step Size"});
+                return stepSize;
+            } else {
+                writeLogFile({"INFO", "BINANCE getQuantityStepSize", "The Step Size was successfully Founded."});
+            }
+
+
+            return stepSize;
         }
 
         // https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/rest-api/Current-All-Open-Orders
