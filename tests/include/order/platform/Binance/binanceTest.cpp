@@ -25,12 +25,13 @@ int main() {
     cout << "| 4) setSpotSettings()" << endl;
     cout << "| 5) setFuturesSettings()" << endl;
     cout << "| 6) placeSpotOrder(string API_key, string API_Secret, string orderId, string exchange, OrderType orderType, Side side,  double quantity)" << endl;
-    cout << "| 7) placeFuturesOrder()" << endl;
-    cout << "| 8) setTPOrSL()" << endl;
-    cout << "| 9) cancelOrder()" << endl;
-    cout << "| 10) closeOrder()" << endl;
+    cout << "| 7) placeSpotOcoOrder(string API_key, string API_Secret, string orderId, string exchange, Side orderSide, OrderType orderType, double quantity, double tpPrice, double slPrice)" << endl;
+    cout << "| 8) placeFuturesOrder()" << endl;
+    cout << "| 9) setTPOrSL()" << endl;
+    cout << "| 10) cancelOrder()" << endl;
+    cout << "| 11) closeOrder()" << endl;
     cout << "|" << endl;
-    cout << "| 11) checkResponse(WebResponse response)" << endl;
+    cout << "| 12) checkResponse(WebResponse response)" << endl;
     cout << "> ";
     cin >> answer;
     cout << endl;
@@ -44,13 +45,13 @@ int main() {
         cout << "| Enter Market Type (Spot/Futures): "; cin >> marketType;
         cout << endl;
 
-        marketKind marketTypeVar;
+        binance::marketKind marketTypeVar;
 
         if (marketType == "Spot") {
-            marketTypeVar = marketKind::Spot;
+            marketTypeVar = binance::marketKind::Spot;
 
         } else if (marketType == "Futures") {
-            marketTypeVar = marketKind::Futures;
+            marketTypeVar = binance::marketKind::Futures;
 
         } else {
             cout << "|| Please enter a suitable marketType." << endl;
@@ -75,14 +76,14 @@ int main() {
         cout << "| Enter Margin Type (Total/Available/Locked): "; cin >> marginType;
         cout << endl;
 
-        marketKind marketTypeVar;
-        marginKind marginTypeVar;
+        binance::marketKind marketTypeVar;
+        binance::marginKind marginTypeVar;
 
         if (marketType == "Spot") {
-            marketTypeVar = marketKind::Spot;
+            marketTypeVar = binance::marketKind::Spot;
 
         } else if (marketType == "Futures") {
-            marketTypeVar = marketKind::Futures;
+            marketTypeVar = binance::marketKind::Futures;
 
         } else {
             cout << "|| Please enter a suitable marketType." << endl;
@@ -90,13 +91,13 @@ int main() {
         }
 
         if (marginType == "Total") {
-            marginTypeVar = marginKind::Total;
+            marginTypeVar = binance::marginKind::Total;
 
         } else if (marginType == "Available") {
-            marginTypeVar = marginKind::Available;
+            marginTypeVar = binance::marginKind::Available;
 
         } else if (marginType == "Locked") {
-            marginTypeVar = marginKind::Locked;
+            marginTypeVar = binance::marginKind::Locked;
 
         }
 
@@ -114,13 +115,13 @@ int main() {
         cout << "| Enter exchange (e.g. BTC/USDC): "; cin.ignore(); getline(cin, exchange);
         cout << "| Enter Market Type (Spot/Futures): "; cin >> marketType;
 
-        marketKind marketTypeVar;
+        binance::marketKind marketTypeVar;
 
         if (marketType == "Spot") {
-            marketTypeVar = marketKind::Spot;
+            marketTypeVar = binance::marketKind::Spot;
 
         } else if (marketType == "Futures") {
-            marketTypeVar = marketKind::Futures;
+            marketTypeVar = binance::marketKind::Futures;
 
         } else {
             cout << "|| Please enter a suitable marketType." << endl;
@@ -143,13 +144,13 @@ int main() {
         cout << "| Enter Market Type (Spot/Futures): "; cin >> marketType;
         cout << "| Enter Exchange (e.g. BTC/USDC): "; cin.ignore(); getline(cin, exchange);
 
-        marketKind marketTypeVar;
+        binance::marketKind marketTypeVar;
 
         if (marketType == "Spot") {
-            marketTypeVar = marketKind::Spot;
+            marketTypeVar = binance::marketKind::Spot;
 
         } else if (marketType == "Futures") {
-            marketTypeVar = marketKind::Futures;
+            marketTypeVar = binance::marketKind::Futures;
 
         } else {
             cout << "|| Please enter a suitable marketType." << endl;
@@ -230,19 +231,19 @@ int main() {
         }
     } else if (answer == "6") {
         // placeSpotOrder()
-        string API_Key, API_Secret, orderId, exchange, orderType, side;
+        string API_Key, API_Secret, orderId, exchange, orderSide, orderType;
         double quantity;
         cout << "| Enter API Key: "; cin >> API_Key;
         cout << "| Enter API Secret: "; cin >> API_Secret;
         cout << "| Enter Order ID (e.g. OR_1): "; cin >> orderId;
         cout << "| Enter Exchange (e.g. BTC/USDC): "; cin >> exchange;
-        cout << "| Enter Order Type (e.g Market): "; cin >> orderType;
-        cout << "| Enter Side (Buy/Sell): "; cin >> side;
+        cout << "| Enter Order Type (e.g. Market): "; cin >> orderType;
+        cout << "| Enter Side (Buy/Sell): "; cin >> orderSide;
         cout << "| Enter Quantity (e.g. 1.0): "; cin >> quantity;
         cout << endl;
 
         binance::OrderType orderTypeVar;
-        binance::Side sideVar;
+        binance::Side orderSideVar;
 
         if (orderType == "Market") {
             orderTypeVar = binance::OrderType::Market;
@@ -267,11 +268,11 @@ int main() {
             return 1;
         }
 
-        if (side == "Buy") {
-            sideVar = binance::Side::Buy;
+        if (orderSide == "Buy") {
+            orderSideVar = binance::Side::Buy;
 
-        } else if (side == "Sell") {
-            sideVar = binance::Side::Sell;
+        } else if (orderSide == "Sell") {
+            orderSideVar = binance::Side::Sell;
 
         } else {
             cout << "|| Please enter a suitable side." << endl;
@@ -283,7 +284,7 @@ int main() {
         cin.get();
 
 
-        WebResponse result = binance::placeSpotOrder(API_Key, API_Secret, orderId, exchange, orderTypeVar, sideVar, quantity); 
+        WebResponse result = binance::placeSpotOrder(API_Key, API_Secret, orderId, exchange, orderSideVar, orderTypeVar, quantity); 
 
         cout << endl;
         cout << "|| Result: " << endl;
@@ -292,6 +293,61 @@ int main() {
         cout << "| WebResponse body: " << result.body << endl;
         cout << "| WebResponse errorMsg: " << result.errorMsg << endl;
     } else if (answer == "7") {
+        // placeSpotOcoOrder()
+        string API_Key, API_Secret, orderId, exchange, orderSide, tpPrice, slPrice, timeInForce;
+        double quantity;
+        cout << "| Enter API Key: "; cin >> API_Key;
+        cout << "| Enter API Secret: "; cin >> API_Secret;
+        cout << "| Enter Order ID (e.g. OR_1): "; cin >> orderId;
+        cout << "| Enter Exchange (e.g. BTC/USDC): "; cin >> exchange;
+        cout << "| Enter Side (Buy/Sell): "; cin >> orderSide;
+        cout << "| Enter Quantity (e.g. 1.0): "; cin >> quantity;
+        cout << "| Enter TP Price (e.g. 100.0): "; cin >> tpPrice;
+        cout << "| Enter SL Price (e.g. 100.0): "; cin >> slPrice;
+        cout << "| Enter Time In Force (GTC/IOC/FOK): "; cin >> timeInForce;
+        cout << endl;
+
+        binance::Side orderSideVar;
+        binance::TimeInForce timeInForceVar;
+
+        if (orderSide == "Buy") {
+            orderSideVar = binance::Side::Buy;
+
+        } else if (orderSide == "Sell") {
+            orderSideVar = binance::Side::Sell;
+
+        } else {
+            cout << "|| Please enter a suitable side." << endl;
+            return 1;
+        }
+
+        if (timeInForce == "GTC") {
+            timeInForceVar = binance::TimeInForce::GTC;
+
+        } else if (timeInForce == "IOC") {
+            timeInForceVar = binance::TimeInForce::IOC;
+
+        } else if (timeInForce == "FOK") {
+            timeInForceVar = binance::TimeInForce::FOK;
+        } else {
+            cout << "|| Please enter a suitable timeInForce." << endl;
+            return 1;
+        }
+
+        cout << "[Press Enter To Continue]";
+        cin.ignore();
+        cin.get();
+
+
+        WebResponse result = binance::placeSpotOcoOrder(API_Key, API_Secret, orderId, exchange, orderSideVar, quantity, std::stod(tpPrice), std::stod(slPrice), timeInForceVar); 
+
+        cout << endl;
+        cout << "|| Result: " << endl;
+        cout << "| WebResponse success: " << result.success << endl;
+        cout << "| WebResponse httpCode: " << result.httpCode << endl;
+        cout << "| WebResponse body: " << result.body << endl;
+        cout << "| WebResponse errorMsg: " << result.errorMsg << endl;
+    } else if (answer == "8") {
         // placeFuturesOrder()
         string API_Key, API_Secret, orderId, exchange, orderType, side, positionSide;
         double quantity;
@@ -352,7 +408,7 @@ int main() {
         cout << "| WebResponse httpCode: " << result.httpCode << endl;
         cout << "| WebResponse body: " << result.body << endl;
         cout << "| WebResponse errorMsg: " << result.errorMsg << endl;
-    } else if (answer == "8") {
+    } else if (answer == "9") {
         // setTPOrSL()
         string API_Key, API_Secret, orderId, exchange, orderType, side, positionSide, timeInForce;
         double quantity, stopPrice;
@@ -363,7 +419,7 @@ int main() {
         cout << "| Enter Order Type (e.g. TAKE_PROFIT_MARKET-STOP_MARKET): "; cin >> orderType;
         cout << "| Enter Side (BUY/SELL): "; cin >> side;
         cout << "| Enter Quantity (e.g. 1.0): "; cin >> quantity;
-        cout << "| Enter Stop Price (e.g. 100.000): "; cin >> stopPrice;
+        cout << "| Enter Stop Price (e.g. 100.0): "; cin >> stopPrice;
         cout << "| Enter Position Side (BOTH/LONG/SHORT): "; cin >> positionSide;
         cout << "| Enter Time In Force (GTC/IOC/FOK): "; cin >> timeInForce;
         cout << endl;
