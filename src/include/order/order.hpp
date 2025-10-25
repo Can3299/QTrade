@@ -190,7 +190,7 @@ namespace order {
         if (entryProtectionRules.useProtectionRules) {
             if (!entryProtectionRules.entrySuitableDirections.empty()) {
                 for (const auto c : entryProtectionRules.entrySuitableDirections) {
-                    if (order.type == c) {
+                    if (order.type != c) {
                         writeLogFile({"WARNING", "ORDER addPosition", "The position does not comply with \"entryProtectionRules.entrySuitableDirections\"."});
                         return false;
                     }
