@@ -73,7 +73,7 @@ int main() {
     entryProtectionRules_order.checkInputs = true;
     entryProtectionRules_order.checkOrder = true;
     entryProtectionRules_order.quantityStepSize = 0.0;
-    entryProtectionRules_order.entrySuitableDirections = {order::entry::direction::Long, order::entry::direction::Short}
+    entryProtectionRules_order.entrySuitableDirections = {order::entry::direction::Long, order::entry::direction::Short};
     entryProtectionRules_order.sameEntry = {order::entryProtection::SameEntryCheckType::AnalizedCandeOpenTime};  // order::entryProtection::AnalizedCandeCloseTime
     entryProtectionRules_order.pastEntryProtection = 4;
     entryProtectionRules_order.stopSeries = 10;
@@ -113,7 +113,7 @@ int main() {
     cout << "| EPR ORDER checkInputs: " << entryProtectionRules_order.checkInputs << endl;
     cout << "| EPR ORDER checkOrder: " << entryProtectionRules_order.checkOrder << endl;
     cout << "| EPR ORDER quantityStepSize: " << entryProtectionRules_order.quantityStepSize << endl;
-    cout << "| EPR ORDER entrySuitableDirections: " << entryProtectionRules_order.entrySuitableDirections << endl;
+    cout << "| EPR ORDER entrySuitableDirections: "; for (const auto& c : entryProtectionRules_order.entrySuitableDirections) {cout << c << " ";} cout << endl;
     cout << "| EPR ORDER sameEntry: "; for (const auto& c : entryProtectionRules_order.sameEntry) {cout << c << " ";} cout << endl;
     cout << "| EPR ORDER pastEntryProtection: " << entryProtectionRules_order.pastEntryProtection << endl;
     cout << "| EPR ORDER stopSeries: " << entryProtectionRules_order.stopSeries << endl;
