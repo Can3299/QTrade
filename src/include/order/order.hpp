@@ -38,14 +38,21 @@ namespace order {
     };
 
     struct entryProtection {
-        enum sameEntryCheckType {Type, SignalReason, EntryPrice, TPPrice, SLPrice, AnalizedCandleIndex, AnalizedCandeOpenTime, AnalizedCandeCloseTime, EnteredCandleIndex, EnteredCandeOpenTime, EnteredCandeCloseTime};
+        enum SameEntryCheckType {Type, SignalReason, EntryPrice, TPPrice, SLPrice, AnalizedCandleIndex, AnalizedCandeOpenTime, AnalizedCandeCloseTime, EnteredCandleIndex, EnteredCandeOpenTime, EnteredCandeCloseTime};
+        enum RiskCalculation {Balance, Margin};
+
+        RiskCalculation riskCalculationUnit = RiskCalculation::Balance;
+        double balance = 0.0;
+        double margin = 0.0;
+
+
 
         bool useProtectionRules = true;
-        double balance = 0.0;  // Balance for Risk Percentage
-        double quantityStepSize = 0.0;  // Step size to be able to open a transaction
         bool checkInputs = true;
         bool checkOrder = true;
-        std::vector<sameEntryCheckType> sameEntry = {EnteredCandeOpenTime, EnteredCandeCloseTime};
+        double quantityStepSize = 0.0;  // Step size to be able to open a transaction
+        std::vector<entry::direction> entrySuitableDirections = {entry::direction::Long, entry::direction::Short};
+        std::vector<SameEntryCheckType> sameEntry = {EnteredCandeOpenTime, EnteredCandeCloseTime};
         size_t pastEntryProtection = 4;  // Candle / Prevents it from taking a previously established entry./ Use 0 for disable
         size_t stopSeries = 10;  // Stops, stop after stop(Default 10, Use 0 to Close)
     };
@@ -125,11 +132,19 @@ namespace order {
 
             // Set Quantity
             if (order.quantity == 0.0) {
+                double riskCalculationUnit;
+                if (entryProtectionRules.riskCalculationUnit == entryProtection::RiskCalculation::Balance) {
+                    riskCalculationUnit = entryProtectionRules.balance;
+
+                } else if (entryProtectionRules.riskCalculationUnit == entryProtection::RiskCalculation::Margin) {
+                    riskCalculationUnit = entryProtectionRules.margin;
+                }
+
                 if (entryProtectionRules.useProtectionRules && entryProtectionRules.quantityStepSize != 0.0) {
-                    order.quantity = floor((entryProtectionRules.balance * (order.riskPercentage / 100)) / std::abs(order.entryPrice - order.SLPrice) / entryProtectionRules.quantityStepSize) * entryProtectionRules.quantityStepSize;
+                    order.quantity = floor((riskCalculationUnit * (order.riskPercentage / 100)) / std::abs(order.entryPrice - order.SLPrice) / entryProtectionRules.quantityStepSize) * entryProtectionRules.quantityStepSize;
 
                 } else {
-                    order.quantity = (entryProtectionRules.balance * (order.riskPercentage / 100)) / std::abs(order.entryPrice - order.SLPrice);
+                    order.quantity = (riskCalculationUnit * (order.riskPercentage / 100)) / std::abs(order.entryPrice - order.SLPrice);
 
                 }
             }
@@ -173,6 +188,15 @@ namespace order {
 
         // Entry Protection Rules
         if (entryProtectionRules.useProtectionRules) {
+            if (!entryProtectionRules.entrySuitableDirections.empty()) {
+                for (const auto c : entryProtectionRules.entrySuitableDirections) {
+                    if (order.type == c) {
+                        writeLogFile({"WARNING", "ORDER addPosition", "The position does not comply with \"entryProtectionRules.entrySuitableDirections\"."});
+                        return false;
+                    }
+                }
+            }
+
             if (!entryProtectionRules.sameEntry.empty() && !positions.empty()) {
                 if (positions.back().signalReason == order.signalReason) {
                     bool passed = true;
@@ -299,7 +323,7 @@ namespace order {
     }
 
 
-    std::string returnStatus(const std::vector<entry>& positions, const std::string& exchange, const std::string& timeframe, const float& balance, const int& checkCount, const int& networkErrorCount, const int returnEntryInfo = 0, const bool returnStatistics = true) {
+    std::string returnStatus(const std::vector<entry>& positions, const std::string& exchange, const std::string& timeframe, const double& balance, const int& checkCount, const int& networkErrorCount, const int returnEntryInfo = 0, const bool returnStatistics = true) {
         // Input Check
         if (exchange.empty() || timeframe.empty()) {
             return "";

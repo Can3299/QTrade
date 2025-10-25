@@ -146,7 +146,7 @@ namespace binance {
             return margin;
         }
 
-        double getQuantityStepSize(std::string exchange = "") {
+        double getQuantityStepSize(std::string exchange) {
             // Spot
             std::string sBaseUrl = "https://api.binance.com";
             std::string sEndPoint = "/api/v3/exchangeInfo";
@@ -158,10 +158,8 @@ namespace binance {
             WebResponse response;
             double stepSize = -1.0;
             std::string query;
-            
-            if (!exchange.empty()) {
-                query = "symbol=" + exchange;
-            }
+
+            query = "symbol=" + exchange;
 
 
             response = sendRequest("GET", sBaseUrl + sEndPoint, query);
@@ -485,7 +483,7 @@ namespace binance {
         }
 
         // https://fapi.binance.com/fapi/v1/exchangeInfo
-        double getQuantityStepSize(std::string exchange = "") {
+        double getQuantityStepSize(std::string exchange) {
             // Futures
             std::string fBaseUrl = "https://fapi.binance.com";
             std::string fEndPoint = "/fapi/v3/exchangeInfo";
@@ -497,10 +495,6 @@ namespace binance {
             WebResponse response;
             double stepSize = -1.0;
             std::string query;
-            
-            if (!exchange.empty()) {
-                query = "symbol=" + exchange;
-            }
 
 
             response = sendRequest("GET", fBaseUrl + fEndPoint, query);

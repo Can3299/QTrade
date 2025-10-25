@@ -30,7 +30,7 @@ int main() {
         cout << "|| Select the Spot Function you want to use: " << endl;
         cout << "| 0) getBalance(string API_Key, string API_Secret, string symbol)" << endl;
         cout << "| 1) getMargin(string API_Key, string API_Secret, string symbol, marginKind marginType)" << endl;
-        cout << "| 2) getQuantityStepSize(string exchange = \"\")" << endl;
+        cout << "| 2) getQuantityStepSize(string exchange)" << endl;
         cout << "| 3) getOpenOrder(string API_Key, string API_Secret, string exchange = \"\")" << endl;
         cout << "| 4) setOrderSettings()" << endl;
         cout << "| 5) placeOrder(string API_key, string API_Secret, string orderId, string exchange, Side orderSide, OrderType orderType, double quantity)" << endl;
@@ -127,7 +127,7 @@ int main() {
         } else if (function == "2") {
             // binance::spot::getQuantityStepSize()
             string exchange;
-            cout << "| Enter exchange (e.g. BTC/USDC): "; cin.ignore(); getline(cin, exchange);
+            cout << "| Enter exchange (e.g. BTC/USDC): "; cin >> exchange;
 
             cout << "[Press Enter To Continue]";
             cin.ignore();

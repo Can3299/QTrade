@@ -66,12 +66,15 @@ int main() {
     entryProtectionRules_smacd.trendProtection = true;
     entryProtectionRules_smacd.zeroLineTolerance = 20.0;
 
-    entryProtectionRules_order.useProtectionRules = true;
+    entryProtectionRules_order.riskCalculationUnit = order::entryProtection::RiskCalculation::Balance;
     entryProtectionRules_order.balance = startBalance;
-    entryProtectionRules_order.quantityStepSize = 0.0;
+    entryProtectionRules_order.margin = startBalance;
+    entryProtectionRules_order.useProtectionRules = true;
     entryProtectionRules_order.checkInputs = true;
     entryProtectionRules_order.checkOrder = true;
-    entryProtectionRules_order.sameEntry = {order::entryProtection::AnalizedCandeOpenTime};  // order::entryProtection::AnalizedCandeCloseTime
+    entryProtectionRules_order.quantityStepSize = 0.0;
+    entryProtectionRules_order.entrySuitableDirections = {order::entry::direction::Long, order::entry::direction::Short}
+    entryProtectionRules_order.sameEntry = {order::entryProtection::SameEntryCheckType::AnalizedCandeOpenTime};  // order::entryProtection::AnalizedCandeCloseTime
     entryProtectionRules_order.pastEntryProtection = 4;
     entryProtectionRules_order.stopSeries = 10;
 
@@ -103,11 +106,14 @@ int main() {
     cout << "| EPR sMACD trendProtection: " << entryProtectionRules_smacd.trendProtection << endl;
     cout << "| EPR sMACD zeroLineTolerance: " << entryProtectionRules_smacd.zeroLineTolerance << endl;
     cout << endl;
-    cout << "| EPR ORDER useProtectionRules: " << entryProtectionRules_order.useProtectionRules << endl;
+    cout << "| EPR ORDER riskCalculationUnit: " << entryProtectionRules_order.riskCalculationUnit << endl;
     cout << "| EPR ORDER balance: " << entryProtectionRules_order.balance << endl;
-    cout << "| EPR ORDER quantityStepSize: " << entryProtectionRules_order.quantityStepSize << endl;
+    cout << "| EPR ORDER margin: " << entryProtectionRules_order.margin << endl;
+    cout << "| EPR ORDER useProtectionRules: " << entryProtectionRules_order.useProtectionRules << endl;
     cout << "| EPR ORDER checkInputs: " << entryProtectionRules_order.checkInputs << endl;
     cout << "| EPR ORDER checkOrder: " << entryProtectionRules_order.checkOrder << endl;
+    cout << "| EPR ORDER quantityStepSize: " << entryProtectionRules_order.quantityStepSize << endl;
+    cout << "| EPR ORDER entrySuitableDirections: " << entryProtectionRules_order.entrySuitableDirections << endl;
     cout << "| EPR ORDER sameEntry: "; for (const auto& c : entryProtectionRules_order.sameEntry) {cout << c << " ";} cout << endl;
     cout << "| EPR ORDER pastEntryProtection: " << entryProtectionRules_order.pastEntryProtection << endl;
     cout << "| EPR ORDER stopSeries: " << entryProtectionRules_order.stopSeries << endl;
@@ -152,7 +158,6 @@ int main() {
 
 
         entryProtectionRules_order.quantityStepSize = binance::spot::getQuantityStepSize(exchange);
-        entryProtectionRules_order.balance = binance::spot::getBalance(API_Key, API_Secret, quoteCurrency);
 
         int oldPositionsSize = positions.size();
         int checkCount = 0;
@@ -170,6 +175,9 @@ int main() {
 
 
         while (true) {
+            entryProtectionRules_order.balance = binance::spot::getBalance(API_Key, API_Secret, quoteCurrency);
+            entryProtectionRules_order.margin = binance::spot::getMargin(API_Key, API_Secret, quoteCurrency, binance::MarginKind::Available);
+
             if (getMethod == "get") {
                 chartData = getChartData(apiAddr);
 
