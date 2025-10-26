@@ -65,6 +65,7 @@ int main(int argc, char* argv[]) {
     vector<string> menuItems = {
         "Start",
         "Bots",
+        "Info",
         "\n",
         "Settings",
         "About",

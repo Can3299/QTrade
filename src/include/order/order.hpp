@@ -1,4 +1,5 @@
 #pragma once
+#include <random>
 #include <vector>
 #include <string>
 #include <cmath>
@@ -388,8 +389,11 @@ namespace order {
             double totalProfit = 0.0;
             double totalLoss = 0.0;
 
+            // One-Time Values
+            double maxQuantity = 0.0;
             double maxProfit = 0.0;
             double maxLoss = 0.0;
+            double minQuantity = 0.0;
             double minProfit = 0.0;
             double minLoss = 0.0;
 
@@ -404,10 +408,14 @@ namespace order {
             float maximumDrawdown = 0.0f;
             double maximumDrawdownPrice = statisticBalance;
 
-            if (!positions.empty()) {
-                const auto& firstPos = positions[0];
-                maxProfit = minProfit = (statisticBalance * firstPos.riskReward) / 100.0;
-                maxLoss = minLoss = -(statisticBalance * firstPos.riskPercentage) / 100.0;
+            for (const auto& c : positions) {
+                maxQuantity = minQuantity = c.quantity;
+
+                if (c.status == entry::result::TP || c.status == entry::result::SL) {
+                    maxProfit = minProfit = (statisticBalance * c.riskReward) / 100.0;
+                    maxLoss = minLoss = -(statisticBalance * c.riskPercentage) / 100.0;
+                    break;
+                }
             }
 
 
@@ -417,6 +425,8 @@ namespace order {
                 double profit = (statisticBalance * c.riskReward) / 100.0;
                 double loss = -(statisticBalance * c.riskPercentage) / 100.0;
 
+
+                // Total Values
                 totalQuantity += c.quantity;
                 if (c.status == entry::result::TP) {
                     statisticBalance += profit;
@@ -428,7 +438,13 @@ namespace order {
 
                 }
 
-                // "max" Parameters
+
+                // "max" Values
+                if (c.quantity > maxQuantity) {
+                    maxQuantity = c.quantity;
+
+                }
+
                 if (profit > maxProfit) {
                     maxProfit = profit;
 
@@ -437,7 +453,12 @@ namespace order {
 
                 }
 
-                // "min" Parameters
+                // "min" Values
+                if (minQuantity > c.quantity) {
+                    minQuantity = c.quantity;
+
+                }
+
                 if (minProfit > profit) {
                     minProfit = profit;
 
@@ -446,7 +467,8 @@ namespace order {
 
                 }
 
-                // "maximum" Parameters
+
+                // "maximum" Values
                 if (statisticBalance > maximumProfitPrice) {
                     maximumProfitPrice = statisticBalance;
                     maximumProfit = ((maximumProfitPrice * 100.0f) / balance) - 100.0f;
@@ -456,6 +478,7 @@ namespace order {
                     maximumDrawdown = ((maximumDrawdownPrice * 100.0f) / balance) - 100.0f;
 
                 }
+
 
                 // Temp
                 tempTotalRiskReward += c.riskReward;
@@ -477,8 +500,10 @@ namespace order {
             statusData += "Total Profit: " + std::to_string(totalProfit) + '\n';
             statusData += "Total Loss: " + std::to_string(totalLoss) + '\n';
             statusData += '\n';
+            statusData += "One-Time Max Quantity: " + std::to_string(maxQuantity) + '\n';
             statusData += "One-Time Max Profit: " + std::to_string(maxProfit) + '\n';
             statusData += "One-Time Max Loss: " + std::to_string(maxLoss) + '\n';
+            statusData += "One-Time Min Quantity: " + std::to_string(minQuantity) + '\n';
             statusData += "One-Time Min Profit: " + std::to_string(minProfit) + '\n';
             statusData += "One-Time Min Loss: " + std::to_string(minLoss) + '\n';
             statusData += '\n';
