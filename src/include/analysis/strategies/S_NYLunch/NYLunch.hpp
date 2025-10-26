@@ -5,7 +5,7 @@
 #include "variable.h"
 #include "order/order.hpp"
 #include "analysis/indicators/I_Killzones.hpp"
-#ifdef USE_TESTING
+#ifdef STRATEGY_USE_TESTING
     #include <iostream>
     #include <thread>
     #include <algorithm>
@@ -127,7 +127,7 @@ namespace sNewYorkLunch {
         return false;
     }
 
-    #ifdef USE_TESTING
+    #ifdef STRATEGY_USE_TESTING
         bool featuretest(const std::string& exchange, const std::string& timeframe, order::entry defaultOrderSettings, entryProtection& entryProtectionRules, order::entryProtection entryProtectionRules_order, settings_Killzones settings_killzones, std::string getDataMethot = "websocket", const std::string controlTime = "30s") {  // getDataMethot = get/websocket/getUnlimited <time>
             std::vector<Candle> chartData;
             std::vector<order::entry> positions;

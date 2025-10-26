@@ -1,6 +1,6 @@
 #include <iostream>
 
-#define USE_TESTING
+#define STRATEGY_USE_TESTING
 
 #include "ExtraLog.hpp"
 #include "order/order.hpp"

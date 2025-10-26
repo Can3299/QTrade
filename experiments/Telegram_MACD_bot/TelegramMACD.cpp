@@ -4,7 +4,7 @@
 #include <fstream>
 
 #define USE_TIME
-#define USE_TESTING
+#define STRATEGY_USE_TESTING
 
 #include "communication/C_Telegram.hpp"
 #include "extra.hpp"
@@ -163,12 +163,15 @@ int main(int argc, char* argv[]) {
     entryProtectionRules_smacd.trendProtection = true;
     entryProtectionRules_smacd.zeroLineTolerance = 20.0;
 
-    entryProtectionRules_order.useProtectionRules = true;
+    entryProtectionRules_order.riskCalculationUnit = order::entryProtection::RiskCalculation::Balance;
     entryProtectionRules_order.balance = startBalance;
-    entryProtectionRules_order.quantityStepSize = 0.0;
+    entryProtectionRules_order.margin = startBalance;
+    entryProtectionRules_order.useProtectionRules = true;
     entryProtectionRules_order.checkInputs = true;
     entryProtectionRules_order.checkOrder = true;
-    entryProtectionRules_order.sameEntry = {order::entryProtection::AnalizedCandeOpenTime};  // order::entryProtection::AnalizedCandeCloseTime
+    entryProtectionRules_order.quantityStepSize = 0.0;
+    entryProtectionRules_order.entrySuitableDirections = {order::entry::direction::Long, order::entry::direction::Short};
+    entryProtectionRules_order.sameEntry = {order::entryProtection::SameEntryCheckType::AnalizedCandeOpenTime};  // order::entryProtection::AnalizedCandeCloseTime
     entryProtectionRules_order.pastEntryProtection = 4;
     entryProtectionRules_order.stopSeries = 10;
 
