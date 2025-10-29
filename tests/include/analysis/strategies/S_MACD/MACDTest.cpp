@@ -32,6 +32,7 @@ int main() {
     string backtestTime = "1D";
     string getMethod = "get";
     double startBalance = 100.0;
+    double startMargin = startBalance;
 
     string baseCurrency = exchange.substr(0, exchange.find("/"));  // Return character before "/" in "exchange"
     string quoteCurrency = exchange.substr(exchange.find("/") + 1);  // Return character after "/" in "exchange"
@@ -68,7 +69,7 @@ int main() {
 
     entryProtectionRules_order.riskCalculationUnit = order::entryProtection::RiskCalculation::Balance;
     entryProtectionRules_order.balance = startBalance;
-    entryProtectionRules_order.margin = startBalance;
+    entryProtectionRules_order.margin = startMargin;
     entryProtectionRules_order.useProtectionRules = true;
     entryProtectionRules_order.checkInputs = true;
     entryProtectionRules_order.checkOrder = true;

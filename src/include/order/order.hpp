@@ -1,4 +1,6 @@
 #pragma once
+#include <cstdlib>
+#include <limits>
 #include <random>
 #include <vector>
 #include <string>
@@ -45,13 +47,14 @@ namespace order {
         RiskCalculation riskCalculationUnit = RiskCalculation::Balance;
         double balance = 0.0;
         double margin = 0.0;
+        double quantityStepSize = 0.0;  // Step size to be able to open a transaction
+        bool insufficientFullMargin = false;  // If the margin is insufficient, the transaction will be opened with full margin.
 
 
 
         bool useProtectionRules = true;
         bool checkInputs = true;
         bool checkOrder = true;
-        double quantityStepSize = 0.0;  // Step size to be able to open a transaction
         std::vector<entry::direction> entrySuitableDirections = {entry::direction::Long, entry::direction::Short};
         std::vector<SameEntryCheckType> sameEntry = {EnteredCandeOpenTime, EnteredCandeCloseTime};
         size_t pastEntryProtection = 4;  // Candle / Prevents it from taking a previously established entry./ Use 0 for disable
@@ -139,13 +142,32 @@ namespace order {
 
                 } else if (entryProtectionRules.riskCalculationUnit == entryProtection::RiskCalculation::Margin) {
                     riskCalculationUnit = entryProtectionRules.margin;
+
+                } else {  // Default
+                    riskCalculationUnit = entryProtectionRules.balance;
+
                 }
 
-                if (entryProtectionRules.useProtectionRules && entryProtectionRules.quantityStepSize != 0.0) {
-                    order.quantity = floor((riskCalculationUnit * (order.riskPercentage / 100)) / std::abs(order.entryPrice - order.SLPrice) / entryProtectionRules.quantityStepSize) * entryProtectionRules.quantityStepSize;
+
+                if (entryProtectionRules.quantityStepSize != 0.0) {
+                    order.quantity = floor(((riskCalculationUnit * (order.riskPercentage / 100)) / std::abs(order.entryPrice - order.SLPrice)) / entryProtectionRules.quantityStepSize) * entryProtectionRules.quantityStepSize;
 
                 } else {
                     order.quantity = (riskCalculationUnit * (order.riskPercentage / 100)) / std::abs(order.entryPrice - order.SLPrice);
+
+                }
+            }
+        }
+
+
+        if (entryProtectionRules.insufficientFullMargin) {
+            if (entryProtectionRules.margin < order.quantity * order.entryPrice) {
+                // Margin Insufficient
+                if (entryProtectionRules.quantityStepSize != 0.0) {
+                    order.quantity = floor((entryProtectionRules.margin / order.entryPrice) / entryProtectionRules.quantityStepSize) * entryProtectionRules.quantityStepSize;
+                
+                } else {
+                    order.quantity = entryProtectionRules.margin / order.entryPrice;
 
                 }
             }
@@ -190,11 +212,16 @@ namespace order {
         // Entry Protection Rules
         if (entryProtectionRules.useProtectionRules) {
             if (!entryProtectionRules.entrySuitableDirections.empty()) {
+                bool isEntrySuitable = false;
                 for (const auto c : entryProtectionRules.entrySuitableDirections) {
-                    if (order.type != c) {
-                        writeLogFile({"WARNING", "ORDER addPosition", "The position does not comply with \"entryProtectionRules.entrySuitableDirections\"."});
-                        return false;
+                    if (order.type == c) {
+                        isEntrySuitable = true;
                     }
+                }
+
+                if (!isEntrySuitable) {
+                    writeLogFile({"WARNING", "ORDER addPosition", "The position does not comply with \"entryProtectionRules.entrySuitableDirections\"."});
+                    return false;
                 }
             }
 
