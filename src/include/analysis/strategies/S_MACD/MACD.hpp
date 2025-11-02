@@ -5,7 +5,7 @@
 #include "order/order.hpp"
 #include "analysis/indicators/I_MACD.hpp"
 #include "analysis/indicators/I_SuperTrend.hpp"
-#ifdef STRATEGY_STRATEGY_USE_TESTING
+#ifdef STRATEGY_USE_TESTING
     #include <iostream>
     #include <thread>
     #include <string>
@@ -171,7 +171,7 @@ namespace sMACD {
         return false;
     }
 
-    #ifdef STRATEGY_STRATEGY_USE_TESTING
+    #ifdef STRATEGY_USE_TESTING
         bool featuretest(const std::string& exchange, const std::string& timeframe, order::entry defaultOrderSettings, entryProtection& entryProtectionRules, const order::entryProtection entryProtectionRules_order, settings_MACD settings_macd, settings_SuperTrend settings_supertrend, std::string getDataMethot = "websocket", bool useOpenCandles = false, const std::string controlTime = "30s") {  // getDataMethot = get/websocket/getUnlimited <time>
             std::vector<Candle> chartData;
             std::vector<order::entry> positions;

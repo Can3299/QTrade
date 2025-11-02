@@ -4,6 +4,7 @@
 
 #include "ExtraLog.hpp"
 #include "order/order.hpp"
+#include "ASCIIColors.hpp"
 #include "analysis/strategies/S_MACD/MACD.hpp"
 #include "order/platform/Binance/binance.hpp"
 
