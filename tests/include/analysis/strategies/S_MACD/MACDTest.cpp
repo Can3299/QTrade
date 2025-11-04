@@ -27,7 +27,7 @@ int main() {
     cin >> answer;
 
     vector<Candle> chartData;
-    vector<order::entry> positions;
+    vector<order::Entry> positions;
     string exchange = "BTC/USDC";
     string timeframe = "1m";
     string backtestTime = "1D";
@@ -38,17 +38,20 @@ int main() {
     string baseCurrency = exchange.substr(0, exchange.find("/"));  // Return character before "/" in "exchange"
     string quoteCurrency = exchange.substr(exchange.find("/") + 1);  // Return character after "/" in "exchange"
     
-    order::entry defaultOrderSettings;
+    order::Entry defaultOrderSettings;
     settings_SuperTrend settings_supertrend;
     settings_EMA settings_ema;
     settings_MACD settings_macd;
-    sMACD::entryProtection entryProtectionRules_smacd;
-    order::entryProtection entryProtectionRules_order;
+    sMACD::EntryProtection entryProtectionRules_smacd;
+    order::EntryProtection entryProtectionRules_order;
 
     const string apiAddr = "https://api.binance.com/api/v3/klines?symbol=" + baseCurrency + quoteCurrency + "&interval=" + timeframe + "&limit=" + "1000";
 
     // Settings
+    defaultOrderSettings.exchange = exchange;
+    defaultOrderSettings.status = order::Entry::Result::Wait;
     defaultOrderSettings.quantity = 0.0;
+    defaultOrderSettings.entryPrice = 0.0;
     defaultOrderSettings.TPPrice = 0.0;
     defaultOrderSettings.SLPrice = 0.0;
     defaultOrderSettings.riskReward = 2.0f;
@@ -63,12 +66,12 @@ int main() {
     settings_macd.signalSmooth = 9;
 
     entryProtectionRules_smacd.useProtectionRules = true;
-    entryProtectionRules_smacd.checkCandle = sMACD::entryProtection::CurrentCandle;
+    entryProtectionRules_smacd.checkCandle = sMACD::EntryProtection::CurrentCandle;
     entryProtectionRules_smacd.sideProtection = true;
     entryProtectionRules_smacd.trendProtection = true;
     entryProtectionRules_smacd.zeroLineTolerance = 20.0;
 
-    entryProtectionRules_order.riskCalculationUnit = order::entryProtection::RiskCalculation::Balance;
+    entryProtectionRules_order.riskCalculationUnit = order::EntryProtection::RiskCalculation::Balance;
     entryProtectionRules_order.balance = startBalance;
     entryProtectionRules_order.margin = startMargin;
     entryProtectionRules_order.quantityStepSize = 0.0;
@@ -76,8 +79,8 @@ int main() {
     entryProtectionRules_order.useProtectionRules = true;
     entryProtectionRules_order.checkInputs = true;
     entryProtectionRules_order.checkOrder = true;
-    entryProtectionRules_order.entrySuitableDirections = {order::entry::direction::Long, order::entry::direction::Short};
-    entryProtectionRules_order.sameEntry = {order::entryProtection::SameEntryCheckType::AnalizedCandeOpenTime};  // order::entryProtection::AnalizedCandeCloseTime
+    entryProtectionRules_order.entrySuitableDirections = {order::Entry::Direction::Long, order::Entry::Direction::Short};
+    entryProtectionRules_order.sameEntry = {order::EntryProtection::SameEntryCheckType::AnalizedCande_OpenTime, order::EntryProtection::SameEntryCheckType::AnalizedCande_CloseTime};
     entryProtectionRules_order.pastEntryProtection = 4;
     entryProtectionRules_order.stopSeries = 10;
 
@@ -220,10 +223,10 @@ int main() {
 
             // Real Entry
             if (oldPositionsSize != positions.size()) {
-                vector<order::entry> newPositions;
+                vector<order::Entry> newPositions;
 
                 for (const auto& c : positions) {
-                    if (c.status == order::entry::result::Open && c.entryIsOpen == false) {
+                    if (c.status == order::Entry::Result::Wait) {
                         newPositions.push_back(c);
 
                     }
@@ -233,10 +236,10 @@ int main() {
                 if (!newPositions.empty()) {
                     for (const auto& c : newPositions) {
                         writeLogFile({"INFO", "main", "Opening New Entry"});
-                        const WebResponse entryResponse = binance::spot::placeOrder(API_Key, API_Secret, "OR_" + to_string(c.index), exchange, ((c.type == order::entry::direction::Long) ? binance::Side::Buy : binance::Side::Sell), binance::OrderType::Market, c.quantity);
+                        const WebResponse entryResponse = binance::spot::placeOrder(API_Key, API_Secret, "OR_" + to_string(c.index), exchange, ((c.direction == order::Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), binance::OrderType::Market, c.quantity);
 
                         if (entryResponse.success) {
-                            binance::spot::setTPOrSL(API_Key, API_Secret, "TP-SL_" + to_string(c.index), exchange, ((c.type == order::entry::direction::Long) ? binance::Side::Buy : binance::Side::Sell), c.quantity, c.TPPrice, c.SLPrice, binance::TimeInForce::GTC);
+                            binance::spot::setTPOrSL(API_Key, API_Secret, "TP-SL_" + to_string(c.index), exchange, ((c.direction == order::Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), c.quantity, c.TPPrice, c.SLPrice, binance::TimeInForce::GTC);
                         }
 
 
@@ -244,13 +247,12 @@ int main() {
                         for (auto& p : positions) {
                             if (p.index == c.index) {
                                 if (!entryResponse.success) {
-                                    p.status = order::entry::result::Fail;
-                                    p.entryIsOpen = false;
+                                    p.status = order::Entry::Result::Fail;
                                     writeLogFile({"WARNING", "main", "Failed to open Position | Index: " + to_string(p.index)});
                                 }
 
 
-                                p.entryIsOpen = true;
+                                p.status = order::Entry::Result::Open;
                                 writeLogFile({"INFO", "main", "Opening a new Position | Index: " + to_string(p.index)});
                             }
                         }
@@ -262,12 +264,9 @@ int main() {
             }
 
             for (auto& c : positions) {
-                if ((c.status == order::entry::result::TP || c.status == order::entry::result::SL) && c.entryIsOpen == true) {
+                if ((c.status == order::Entry::Result::TP || c.status == order::Entry::Result::SL)) {
                     writeLogFile({"INFO", "main", "Getting out of Position | Index: " + to_string(c.index)});
                     //const WebResponse cancelResponse = binance::spot::cancelOrder();
-
-                    // Change Is Open
-                    c.entryIsOpen = false;
                 }
             }
 

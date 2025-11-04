@@ -252,7 +252,7 @@ namespace binance {
         }
 
         // https://developers.binance.com/docs/binance-spot-api-docs/rest-api/trading-endpoints
-        WebResponse placeOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange, const Side& orderSide, const OrderType& orderType, const double& quantity) {
+        WebResponse placeOrder(const std::string& API_Key, const std::string& API_Secret, const std::string& orderId, std::string exchange, const Side& orderSide, const OrderType& orderType, const double& quantity) {
             writeLogFile({"INFO", "BINANCE placeOrder", "placeOrder used"});
             // Spot
             std::string sBaseUrl = "https://api.binance.com";
@@ -310,7 +310,7 @@ namespace binance {
             const std::string signature = hmac_sha256(API_Secret, query);
 
 
-            response = sendSignedRequest("POST", API_key, sBaseUrl + sEndPoint, query, signature);
+            response = sendSignedRequest("POST", API_Key, sBaseUrl + sEndPoint, query, signature);
 
 
             // Check Response
@@ -323,7 +323,7 @@ namespace binance {
         }
 
         // https://developers.binance.com/docs/binance-spot-api-docs/rest-api/trading-endpoints#new-oco---deprecated-trade
-        WebResponse setTPOrSL(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange, const Side& orderSide,  const double& quantity, const double& tpPrice, const double& slPrice, const TimeInForce& orderTIF = TimeInForce::GTC) {
+        WebResponse setTPOrSL(const std::string& API_Key, const std::string& API_Secret, const std::string& orderId, std::string exchange, const Side& orderSide,  const double& quantity, const double& tpPrice, const double& slPrice, const TimeInForce& orderTIF = TimeInForce::GTC) {
             writeLogFile({"INFO", "BINANCE setTPOrSL", "setTPOrSL used"});
             // Spot
             std::string sBaseUrl = "https://api.binance.com";
@@ -372,7 +372,7 @@ namespace binance {
             const std::string signature = hmac_sha256(API_Secret, query);
 
 
-            response = sendSignedRequest("POST", API_key, sBaseUrl + sEndPoint, query, signature);
+            response = sendSignedRequest("POST", API_Key, sBaseUrl + sEndPoint, query, signature);
 
 
             // Check Response
@@ -581,7 +581,7 @@ namespace binance {
         }
 
 
-        std::vector<WebResponse> setOrderSettings(const std::string& API_key, const std::string& API_Secret, std::string exchange, std::string marginType = "ISOLATED", std::string assetMode = "false", std::string positionMode = "true", int leverage = 1) {  // marginType = ISOLATED/CROSSED | assetMode = "true": Multi-Assets Mode(Only In Cross Marjin)/"false": Single-Asset Mode | positionMode = "true": Hedge Mode/"false": One-way Mode | leverage = 0-125
+        std::vector<WebResponse> setOrderSettings(const std::string& API_Key, const std::string& API_Secret, std::string exchange, std::string marginType = "ISOLATED", std::string assetMode = "false", std::string positionMode = "true", int leverage = 1) {  // marginType = ISOLATED/CROSSED | assetMode = "true": Multi-Assets Mode(Only In Cross Marjin)/"false": Single-Asset Mode | positionMode = "true": Hedge Mode/"false": One-way Mode | leverage = 0-125
             writeLogFile({"INFO", "BINANCE setFuturesSettings", "setFuturesSettings used"});
             const std::string baseUrl = "https://fapi.binance.com";
             const std::string marginEndPoint = "/fapi/v1/marginType";
@@ -602,7 +602,7 @@ namespace binance {
                     "&marginType=" + marginType + 
                     "&timestamp=" + std::to_string(timestamp);
                 const std::string signature = hmac_sha256(API_Secret, query);
-                responses.push_back(sendSignedRequest("POST", API_key, baseUrl + marginEndPoint, query, signature));
+                responses.push_back(sendSignedRequest("POST", API_Key, baseUrl + marginEndPoint, query, signature));
             }
 
             // Set multi-asset mode (true or false)
@@ -610,7 +610,7 @@ namespace binance {
                 std::string query = "multiAssetsMargin=" + assetMode + 
                     "&timestamp=" + std::to_string(timestamp);
                 const std::string signature = hmac_sha256(API_Secret, query);
-                responses.push_back(sendSignedRequest("POST", API_key, baseUrl + assetModeEndPoint, query, signature));
+                responses.push_back(sendSignedRequest("POST", API_Key, baseUrl + assetModeEndPoint, query, signature));
             }
 
             // Set position mode (Hedge or One-way)
@@ -618,7 +618,7 @@ namespace binance {
                 std::string query = "dualSidePosition=" + positionMode+ 
                     "&timestamp=" + std::to_string(timestamp);
                 const std::string signature = hmac_sha256(API_Secret, query);
-                responses.push_back(sendSignedRequest("POST", API_key, baseUrl + positionEndPoint, query, signature));
+                responses.push_back(sendSignedRequest("POST", API_Key, baseUrl + positionEndPoint, query, signature));
             }
 
             // Set leverage (1 - 125)
@@ -627,7 +627,7 @@ namespace binance {
                     "&leverage=" + std::to_string(leverage) + 
                     "&timestamp=" + std::to_string(timestamp);
                 const std::string signature = hmac_sha256(API_Secret, query);
-                responses.push_back(sendSignedRequest("POST", API_key, baseUrl + leverageEndPoint, query, signature));
+                responses.push_back(sendSignedRequest("POST", API_Key, baseUrl + leverageEndPoint, query, signature));
             }
 
 
@@ -645,7 +645,7 @@ namespace binance {
         }
 
         // https://developers.binance.com/docs/derivatives/usds-margined-futures/trade/rest-api
-        WebResponse placeOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange, std::string orderType, std::string side,  double quantity, std::string positionSide = "BOTH") {
+        WebResponse placeOrder(const std::string& API_Key, const std::string& API_Secret, const std::string& orderId, std::string exchange, std::string orderType, std::string side,  double quantity, std::string positionSide = "BOTH") {
             // Futures
             std::string fBaseUrl = "https://fapi.binance.com";
             std::string fEndPoint = "/fapi/v1/order";
@@ -668,7 +668,7 @@ namespace binance {
             const std::string signature = hmac_sha256(API_Secret, query);
 
 
-            response = sendSignedRequest("POST", API_key, fBaseUrl + fEndPoint, query, signature);
+            response = sendSignedRequest("POST", API_Key, fBaseUrl + fEndPoint, query, signature);
 
 
             // Check Response
@@ -680,7 +680,7 @@ namespace binance {
             return response;
         }
 
-        WebResponse setTPOrSL(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange, std::string orderType, std::string side, double quantity, double stopPrice, std::string positionSide = "BOTH", std::string timeInForce = "GTC") {  // stopPrice = TRIGGER_PRICE | timeInForce = GTC/IOC/FOK
+        WebResponse setTPOrSL(const std::string& API_Key, const std::string& API_Secret, const std::string& orderId, std::string exchange, std::string orderType, std::string side, double quantity, double stopPrice, std::string positionSide = "BOTH", std::string timeInForce = "GTC") {  // stopPrice = TRIGGER_PRICE | timeInForce = GTC/IOC/FOK
             writeLogFile({"INFO", "BINANCE setTPOrSL", "setTPOrSL used"});
             // For TP: TAKE_PROFIT_MARKET
             // For SL: STOP_MARKET
@@ -709,7 +709,7 @@ namespace binance {
             const std::string signature = hmac_sha256(API_Secret, query);
 
 
-            response = sendSignedRequest("POST" ,API_key, fBaseUrl + fEndPoint, query, signature);
+            response = sendSignedRequest("POST" ,API_Key, fBaseUrl + fEndPoint, query, signature);
 
 
             // Check Response
@@ -721,7 +721,7 @@ namespace binance {
             return response;
         }
 
-        WebResponse cancelOrder(const std::string& API_key, const std::string& API_Secret, const std::string& orderId, std::string exchange) {
+        WebResponse cancelOrder(const std::string& API_Key, const std::string& API_Secret, const std::string& orderId, std::string exchange) {
             writeLogFile({"INFO", "BINANCE cancelOrder", "cancelOrder used"});
             // Can only be used in open orders/Could not be used in filled orders.
             const std::string fBaseUrl = "https://fapi.binance.com";
@@ -743,7 +743,7 @@ namespace binance {
             const std::string signature = hmac_sha256(API_Secret, query);
 
 
-            response = sendSignedRequest("DELETE" ,API_key, fBaseUrl + fEndPoint, query, signature);
+            response = sendSignedRequest("DELETE" ,API_Key, fBaseUrl + fEndPoint, query, signature);
 
 
             // Check Response

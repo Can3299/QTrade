@@ -33,8 +33,8 @@ int main() {
         cout << "| 2) getQuantityStepSize(string exchange)" << endl;
         cout << "| 3) getOpenOrder(string API_Key, string API_Secret, string exchange = \"\")" << endl;
         cout << "| 4) setOrderSettings()" << endl;
-        cout << "| 5) placeOrder(string API_key, string API_Secret, string orderId, string exchange, Side orderSide, OrderType orderType, double quantity)" << endl;
-        cout << "| 6) setTPOrSL(string API_key, string API_Secret, string orderId, string exchange, Side orderSide, double quantity, double tpPrice, double slPrice, TimeInForce orderTIF = TimeInForce::GTC)" << endl;
+        cout << "| 5) placeOrder(string API_Key, string API_Secret, string orderId, string exchange, Side orderSide, OrderType orderType, double quantity)" << endl;
+        cout << "| 6) setTPOrSL(string API_Key, string API_Secret, string orderId, string exchange, Side orderSide, double quantity, double tpPrice, double slPrice, TimeInForce orderTIF = TimeInForce::GTC)" << endl;
         cout << "| 7) cancelOrder()" << endl;
         cout << "| 8) closeOrder()" << endl;
 

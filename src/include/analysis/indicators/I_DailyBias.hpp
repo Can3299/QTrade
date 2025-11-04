@@ -7,9 +7,9 @@
 
 
 struct varDailyBias {
-    enum direction {Up, Consalidation, Down, Unknown};
+    enum Direction {Up, Consalidation, Down, Unknown};
 
-    direction bias = Unknown;  // "up"/"consolidation"/'"down"/"unknown"
+    Direction bias = Unknown;  // "up"/"consolidation"/'"down"/"unknown"
 };
 
 struct settings_DailyBias {
@@ -42,34 +42,34 @@ std::vector<varDailyBias> findDailyBias(std::vector<Candle> chartData, settings_
 
 
         if (todayCandle.close > yesterdayCandle.high + settings.biasTolerance) {
-            bias.bias = varDailyBias::Up;
+            bias.bias = varDailyBias::Direction::Up;
 
         } else if (todayCandle.close < yesterdayCandle.low - settings.biasTolerance) {
-            bias.bias = varDailyBias::Down;
+            bias.bias = varDailyBias::Direction::Down;
 
         } else if (todayCandle.close < yesterdayCandle.high + settings.biasTolerance || todayCandle.close < yesterdayCandle.low - settings.biasTolerance) {
-            bias.bias = varDailyBias::Consalidation;
+            bias.bias = varDailyBias::Direction::Consalidation;
 
         } else {
 
-            bias.bias = varDailyBias::Unknown;
+            bias.bias = varDailyBias::Direction::Unknown;
         }
 
         // Sweep As A Reversal
         if (settings.useSweepAsReversal) {
-            if (bias.bias != varDailyBias::Up && bias.bias != varDailyBias::Down) {
+            if (bias.bias != varDailyBias::Direction::Up && bias.bias != varDailyBias::Direction::Down) {
                 if (todayCandle.high > yesterdayCandle.high + settings.biasTolerance && todayCandle.low < yesterdayCandle.low + settings.biasTolerance) {
-                    bias.bias = varDailyBias::Consalidation;
+                    bias.bias = varDailyBias::Direction::Consalidation;
 
                 } else if (todayCandle.high > yesterdayCandle.high + settings.biasTolerance) {
-                    bias.bias = varDailyBias::Down;
+                    bias.bias = varDailyBias::Direction::Down;
 
                 } else if (todayCandle.low < yesterdayCandle.low + settings.biasTolerance) {
-                    bias.bias = varDailyBias::Up;
+                    bias.bias = varDailyBias::Direction::Up;
 
                 } else {
 
-                    bias.bias = varDailyBias::Consalidation;
+                    bias.bias = varDailyBias::Direction::Consalidation;
                 }
             }
         }

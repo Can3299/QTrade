@@ -21,19 +21,19 @@ namespace sNewYorkLunch {
     inline constexpr const char* version = "1.0.0";
     inline constexpr const char* lastUpdateTime = "2025-10-08";
 
-    struct entryProtection {
-        enum tpPoint {LunchHighLow, RRBased};
+    struct EntryProtection {
+        enum TPPoint {LunchHighLow, RRBased};
 
         settings_Killzones I_KillzoneSettings;
         std::string lunchKillzoneName = "NewYorkLunch";
-        tpPoint tpType = LunchHighLow;
+        TPPoint tpType = LunchHighLow;
 
         bool useProtectionRules = true;
         bool lookCandleCloses = true;
     };
 
 
-    bool findEntry(std::vector<Candle>& chartData, std::vector<varKillzones>& killzoneHighLow, std::vector<order::entry>& positions, order::entry defaultOrderSettings, entryProtection entryProtectionRules, order::entryProtection entryProtectionRules_order) {
+    bool findEntry(std::vector<Candle>& chartData, std::vector<varKillzones>& killzoneHighLow, std::vector<order::Entry>& positions, order::Entry defaultOrderSettings, entryProtection entryProtectionRules, order::entryProtection entryProtectionRules_order) {
         // Input Check
         if (chartData.empty() || killzoneHighLow.empty()) {
             return false;
@@ -58,16 +58,16 @@ namespace sNewYorkLunch {
         }
 
         int entryCandleIndex = -1;
-        order::entry::direction entrySide;
+        order::Entry::Direction entrySide;
         for (size_t i = lunchCandleIndex; i < chartData.size(); i++) {
             if (chartData[i].high > lunchKillzone.high) {
                 entryCandleIndex = i;
-                entrySide = order::entry::direction::Short;
+                entrySide = order::Entry::Direction::Short;
                 break;
 
             } else if (chartData[i].low < lunchKillzone.low) {
                 entryCandleIndex = i;
-                entrySide = order::entry::direction::Long;
+                entrySide = order::Entry::Direction::Long;
                 break;
 
             }
@@ -81,11 +81,11 @@ namespace sNewYorkLunch {
         // Entry Protection Rules
         if (entryProtectionRules.useProtectionRules) {
             if (entryProtectionRules.lookCandleCloses) {
-                if (entrySide == order::entry::direction::Long) {
+                if (entrySide == order::Entry::Direction::Long) {
                     if (chartData.at(entryCandleIndex).close >= lunchKillzone.high) {
                         return false;
                     }
-                } else if (entrySide == order::entry::direction::Short) {
+                } else if (entrySide == order::Entry::Direction::Short) {
                     if (chartData.at(entryCandleIndex).close <= lunchKillzone.low) {
                         return false;
                     }
@@ -96,26 +96,26 @@ namespace sNewYorkLunch {
 
         double tpPrice = defaultOrderSettings.TPPrice;
         if (entryProtectionRules.tpType == entryProtection::LunchHighLow && tpPrice == 0.0) {
-            if (entrySide == order::entry::direction::Long) {
+            if (entrySide == order::Entry::Direction::Long) {
                 tpPrice = lunchKillzone.high;
 
-            } else if (entrySide == order::entry::direction::Short) {
+            } else if (entrySide == order::Entry::Direction::Short) {
                 tpPrice = lunchKillzone.low;
 
             }
         }
 
-        order::entry newEntry;
+        order::Entry newEntry;
         //newEntry.index = 0;
         newEntry.type = entrySide;
-        newEntry.status = order::entry::result::Open;
+        newEntry.status = order::Entry::Result::Open;
         newEntry.signalReason = "S_NYLunch";
         newEntry.enteredCandle = chartData.back();
         newEntry.analizedCandle = chartData[entryCandleIndex];
         newEntry.quantity = defaultOrderSettings.quantity;
         newEntry.entryPrice = chartData.back().open;
         newEntry.TPPrice = tpPrice;
-        newEntry.SLPrice = ((defaultOrderSettings.SLPrice == 0.0) ? ((entrySide == order::entry::direction::Long) ? chartData.at(entryCandleIndex).high : chartData.at(entryCandleIndex).low) : defaultOrderSettings.SLPrice);
+        newEntry.SLPrice = ((defaultOrderSettings.SLPrice == 0.0) ? ((entrySide == order::Entry::Direction::Long) ? chartData.at(entryCandleIndex).high : chartData.at(entryCandleIndex).low) : defaultOrderSettings.SLPrice);
         newEntry.riskReward = defaultOrderSettings.riskReward;
         newEntry.riskPercentage = defaultOrderSettings.riskPercentage;
         newEntry.entryIsOpen = false;

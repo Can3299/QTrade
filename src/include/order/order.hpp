@@ -9,20 +9,20 @@
 
 
 namespace order {
-    struct entry {
-        enum direction {Long, Short};
-        enum result {Open, Close, TP, SL, Fail, Exitfail};
+    struct Entry {
+        enum Direction {Long, Short};
+        enum OrderType {Market, Limit, StopMarket, StopLimit, TrailingStop, OCO, AlgoOrder};
+        enum Result {Open, Wait, Close, TP, SL, Fail, ExitFail};
+
 
         size_t index = 0;
-        direction type;
-        result status;
-        std::string signalReason = "";  // Reason for Entry
-
-        Candle enteredCandle;
-        Candle analizedCandle;
         //string orderIndex = "OR_" + index;  // Virtual
         //string tpIndex = "TP_" + index;  // Virtual
         //string slIndex = "SL_" + index;  // Virtual
+        std::string exchange;
+        Direction direction;
+        OrderType orderType;
+        Result status;
 
         double quantity;
         double entryPrice;
@@ -31,16 +31,22 @@ namespace order {
         float riskReward = 2.0f;
         float riskPercentage = 1.0f;
 
-        bool entryIsOpen = false;  // The entry with Real Money 
+        Candle enteredCandle;
+        Candle analizedCandle;
+        std::string signalReason = "";  // Reason for Entry
 
-        bool operator<(const entry& other) const{
+        std::string entryNotes = "";
+
+
+        bool operator<(const Entry& other) const{
             return index < other.index;
         }
     };
 
-    struct entryProtection {
-        enum SameEntryCheckType {Type, SignalReason, EntryPrice, TPPrice, SLPrice, AnalizedCandleIndex, AnalizedCandeOpenTime, AnalizedCandeCloseTime, EnteredCandleIndex, EnteredCandeOpenTime, EnteredCandeCloseTime};
+    struct EntryProtection {
+        enum SameEntryCheckType {Exchange, Direction, OrderType, Status, EntryPrice, TPPrice, SLPrice, RiskReward, RiskPercentage, EnteredCandle_Index, EnteredCande_OpenTime, EnteredCande_CloseTime, AnalizedCandle_Index, AnalizedCande_OpenTime, AnalizedCande_CloseTime, SignalReason};
         enum RiskCalculation {Balance, Margin};
+
 
         RiskCalculation riskCalculationUnit = RiskCalculation::Balance;
         double balance = 0.0;
@@ -49,18 +55,17 @@ namespace order {
         bool insufficientFullMargin = false;  // If the margin is insufficient, the transaction will be opened with full margin.
 
 
-
         bool useProtectionRules = true;
         bool checkInputs = true;
         bool checkOrder = true;
-        std::vector<entry::direction> entrySuitableDirections = {entry::direction::Long, entry::direction::Short};
-        std::vector<SameEntryCheckType> sameEntry = {EnteredCandeOpenTime, EnteredCandeCloseTime};
+        std::vector<Entry::Direction> entrySuitableDirections = {Entry::Direction::Long, Entry::Direction::Short};
+        std::vector<SameEntryCheckType> sameEntry = {EnteredCande_OpenTime, EnteredCande_CloseTime};
         size_t pastEntryProtection = 4;  // Candle / Prevents it from taking a previously established entry./ Use 0 for disable
         size_t stopSeries = 10;  // Stops, stop after stop(Default 10, Use 0 to Close)
     };
 
 
-    bool addPosition(const std::vector<Candle>& chartData, std::vector<entry>& positions, const entry& orderInformation, const entryProtection& entryProtectionRules) {  // Success or Fail
+    bool addPosition(const std::vector<Candle>& chartData, std::vector<Entry>& positions, const Entry& orderInformation, const EntryProtection& entryProtectionRules) {  // Success or Fail
         // Input Check
         if (chartData.empty()) {
             writeLogFile({"WARNING", "ORDER addPosition", "chartData ise empty."});
@@ -73,7 +78,7 @@ namespace order {
         }
 
 
-        entry order = orderInformation;
+        Entry order = orderInformation;
         if (entryProtectionRules.useProtectionRules && entryProtectionRules.checkInputs) {
             if (positions.empty()) {
                 order.index = 0;
@@ -108,11 +113,11 @@ namespace order {
             // Set Stop Price
             if (order.SLPrice == 0.0) {
                 for (int i = static_cast<int>(chartData.size()) - 1; i > 0; i--) {
-                    if (chartData[i].feature.count((orderInformation.type == entry::direction::Long) ? "SwingLow" : "SwingHigh")) {
-                        if (orderInformation.type == entry::direction::Long) {
+                    if (chartData[i].feature.count((orderInformation.direction == Entry::Direction::Long) ? "SwingLow" : "SwingHigh")) {
+                        if (orderInformation.direction == Entry::Direction::Long) {
                             // Swing Low
                             order.SLPrice = chartData[i].low;
-                        } else if (orderInformation.type == entry::direction::Short) {
+                        } else if (orderInformation.direction == Entry::Direction::Short) {
                             // Swing High
                             order.SLPrice = chartData[i].high;
                         }
@@ -125,9 +130,9 @@ namespace order {
 
             // Set Take Profit Price
             if (order.TPPrice == 0.0) {
-                if (orderInformation.type == entry::direction::Long) {
+                if (orderInformation.direction == Entry::Direction::Long) {
                     order.TPPrice = order.entryPrice + ((order.entryPrice - order.SLPrice) * order.riskReward);
-                } else if (orderInformation.type == entry::direction::Short) {
+                } else if (orderInformation.direction == Entry::Direction::Short) {
                     order.TPPrice = order.entryPrice - ((order.SLPrice - order.entryPrice) * order.riskReward);
                 }
             }
@@ -135,10 +140,10 @@ namespace order {
             // Set Quantity
             if (order.quantity == 0.0) {
                 double riskCalculationUnit;
-                if (entryProtectionRules.riskCalculationUnit == entryProtection::RiskCalculation::Balance) {
+                if (entryProtectionRules.riskCalculationUnit == EntryProtection::RiskCalculation::Balance) {
                     riskCalculationUnit = entryProtectionRules.balance;
 
-                } else if (entryProtectionRules.riskCalculationUnit == entryProtection::RiskCalculation::Margin) {
+                } else if (entryProtectionRules.riskCalculationUnit == EntryProtection::RiskCalculation::Margin) {
                     riskCalculationUnit = entryProtectionRules.margin;
 
                 } else {  // Default
@@ -174,7 +179,7 @@ namespace order {
 
         // Check Order
         if (entryProtectionRules.useProtectionRules && entryProtectionRules.checkOrder) {
-            if (orderInformation.type == entry::direction::Long) {
+            if (orderInformation.direction == Entry::Direction::Long) {
                 if (order.TPPrice <= order.entryPrice) {
                     writeLogFile({"WARNING", "ORDER addPosition", "\"order.TPPrice\" could not set truly"});
                     return false;
@@ -186,7 +191,7 @@ namespace order {
                     return false;
 
                 }
-            } else if (orderInformation.type == entry::direction::Short) {
+            } else if (orderInformation.direction == Entry::Direction::Short) {
                 if (order.TPPrice >= order.entryPrice) {
                     writeLogFile({"WARNING", "ORDER addPosition", "\"order.TPPrice\" could not set truly"});
                     return false;
@@ -212,7 +217,7 @@ namespace order {
             if (!entryProtectionRules.entrySuitableDirections.empty()) {
                 bool isEntrySuitable = false;
                 for (const auto c : entryProtectionRules.entrySuitableDirections) {
-                    if (order.type == c) {
+                    if (order.direction == c) {
                         isEntrySuitable = true;
                     }
                 }
@@ -223,70 +228,110 @@ namespace order {
                 }
             }
 
+
             if (!entryProtectionRules.sameEntry.empty() && !positions.empty()) {
-                if (positions.back().signalReason == order.signalReason) {
+                for (const auto& c : entryProtectionRules.sameEntry) {
                     bool passed = true;
 
 
-                    for (const auto& c : entryProtectionRules.sameEntry) {
-                        if (c == entryProtection::Type) {
-                            if (positions.back().type == order.type) {
+                    switch (c) {
+                        case EntryProtection::SameEntryCheckType::Exchange:
+                            if (positions.back().exchange == order.exchange) {
                                 passed = false;
-
                             }
-                        } else if (c == entryProtection::SignalReason) {
+                            break;
+                        
+                        case EntryProtection::SameEntryCheckType::Direction:
+                            if (positions.back().direction == order.direction) {
+                                passed = false;
+                            }
+                            break;
+
+                        case EntryProtection::SameEntryCheckType::OrderType:
+                            if (positions.back().orderType == order.orderType) {
+                                passed = false;
+                            }
+                            break;
+
+                        case EntryProtection::SameEntryCheckType::Status:
+                            if (positions.back().status == order.status) {
+                                passed = false;
+                            }
+                            break;
+
+                        case EntryProtection::SameEntryCheckType::EntryPrice: 
+                            if (positions.back().entryPrice == order.entryPrice) {
+                                passed = false;
+                            }
+                            break;
+
+                        case EntryProtection::SameEntryCheckType::TPPrice:
+                            if (positions.back().TPPrice == order.TPPrice) {
+                                passed = false;
+                            }
+                            break;
+
+                        case EntryProtection::SameEntryCheckType::SLPrice:
+                            if (positions.back().SLPrice == order.SLPrice) {
+                                passed = false;
+                            }
+                            break;
+
+                        case EntryProtection::SameEntryCheckType::RiskReward:
+                            if (positions.back().riskReward == order.riskReward) {
+                                passed = false;
+                            }
+                            break;
+
+                        case EntryProtection::SameEntryCheckType::RiskPercentage:
+                            if (positions.back().riskPercentage == order.riskPercentage) {
+                                passed = false;
+                            }
+                            break;
+
+                        case EntryProtection::SameEntryCheckType::EnteredCandle_Index:
+                            if (positions.back().enteredCandle.index == order.enteredCandle.index) {
+                                passed = false;
+                            }
+                            break;
+
+                        case EntryProtection::SameEntryCheckType::EnteredCande_OpenTime:
+                            if (positions.back().enteredCandle.open_time == order.enteredCandle.open_time) {
+                                passed = false;
+                            }
+                            break;
+
+                        case EntryProtection::SameEntryCheckType::EnteredCande_CloseTime:
+                            if (positions.back().enteredCandle.close_time == order.enteredCandle.close_time) {
+                                passed = false;
+                            }
+                            break;
+
+                        case EntryProtection::SameEntryCheckType::AnalizedCandle_Index:
+                            if (positions.back().analizedCandle.index == order.analizedCandle.index) {
+                                passed = false;
+                            }
+                            break;
+
+                        case EntryProtection::SameEntryCheckType::AnalizedCande_OpenTime:
+                            if (positions.back().analizedCandle.open_time == order.analizedCandle.open_time) {
+                                passed = false;
+                            }
+                            break;
+
+                        case EntryProtection::SameEntryCheckType::AnalizedCande_CloseTime:
+                            if (positions.back().analizedCandle.close_time == order.analizedCandle.close_time) {
+                                passed = false;
+                            }
+                            break;
+
+                        case EntryProtection::SameEntryCheckType::SignalReason:
                             if (positions.back().signalReason == order.signalReason) {
                                 passed = false;
 
                             }
-                        } else if (c == entryProtection::EntryPrice) {
-                            if (positions.back().entryPrice == order.entryPrice) {
-                                passed = false;
-
-                            }
-                        } else if (c == entryProtection::TPPrice) {
-                            if (positions.back().TPPrice == order.TPPrice) {
-                                passed = false;
-
-                            }
-                        } else if (c == entryProtection::SLPrice) {
-                            if (positions.back().SLPrice == order.SLPrice) {
-                                passed = false;
-
-                            }
-                        } else if (c == entryProtection::AnalizedCandleIndex) {
-                            if (positions.back().analizedCandle.index == order.analizedCandle.index) {
-                                passed = false;
-
-                            }
-                        } else if (c == entryProtection::AnalizedCandeOpenTime) {
-                            if (positions.back().analizedCandle.open_time == order.analizedCandle.open_time) {
-                                passed = false;
-
-                            }
-                        } else if (c == entryProtection::AnalizedCandeCloseTime) {
-                            if (positions.back().analizedCandle.close_time == order.analizedCandle.close_time) {
-                                passed = false;
-
-                            }
-                        } else if (c == entryProtection::EnteredCandleIndex) {
-                            if (positions.back().enteredCandle.index == order.enteredCandle.index) {
-                                passed = false;
-
-                            }
-                        } else if (c == entryProtection::EnteredCandeOpenTime) {
-                            if (positions.back().enteredCandle.open_time == order.enteredCandle.open_time) {
-                                passed = false;
-
-                            }
-                        } else if (c == entryProtection::EnteredCandeCloseTime) {
-                            if (positions.back().enteredCandle.close_time == order.enteredCandle.close_time) {
-                                passed = false;
-
-                            }
-                        }
+                            break;
                     }
-
 
                     if (!passed) {
                         writeLogFile({"WARNING", "ORDER addPosition", "positions are empty or Previous and Current positions are the same"});
@@ -295,10 +340,16 @@ namespace order {
                 }
             }
 
+
             if (entryProtectionRules.pastEntryProtection != 0) {
                 if ((chartData.size() - 1) - entryProtectionRules.pastEntryProtection > order.analizedCandle.index) {
                     return false;
                 }
+            }
+
+
+            if (entryProtectionRules.stopSeries != 0 && positions.size() > entryProtectionRules.stopSeries) {
+
             }
         }
 
@@ -307,7 +358,7 @@ namespace order {
         return true;
     }
 
-    bool checkEntrys(const std::vector<Candle>& chartData, std::vector<entry>& positions) {
+    bool checkEntrys(const std::vector<Candle>& chartData, std::vector<Entry>& positions) {
         if (chartData.empty() || positions.empty()) {
             writeLogFile({"WARNING", "ORDER checkEntrys", "chartData or positions is empty"});
             return false;
@@ -316,21 +367,21 @@ namespace order {
 
         bool closedEntry = false;
         for (auto& c : positions) {
-            if (c.status == entry::result::Open) {
+            if (c.status == Entry::Result::Open) {
                 for (size_t i = c.enteredCandle.index; i < chartData.size(); i++) {
-                    bool isTP = ((c.type == entry::direction::Long) ? chartData[i].high >= c.TPPrice : chartData[i].low <= c.TPPrice);
-                    bool isSL = ((c.type == entry::direction::Long) ? chartData[i].low <= c.SLPrice : chartData[i].high >= c.SLPrice);
+                    bool isTP = ((c.direction == Entry::Direction::Long) ? chartData[i].high >= c.TPPrice : chartData[i].low <= c.TPPrice);
+                    bool isSL = ((c.direction == Entry::Direction::Long) ? chartData[i].low <= c.SLPrice : chartData[i].high >= c.SLPrice);
                     
                     if (isTP && isSL) {
-                        c.status =  entry::result::Exitfail;
+                        c.status =  Entry::Result::ExitFail;
                         closedEntry = true;
 
                     } else if (isTP) {
-                        c.status = entry::result::TP;
+                        c.status = Entry::Result::TP;
                         closedEntry = true;
 
                     } else if (isSL) {
-                        c.status = entry::result::SL;
+                        c.status = Entry::Result::SL;
                         closedEntry = true;
 
                     } else {
@@ -349,7 +400,7 @@ namespace order {
     }
 
 
-    std::string returnStatus(const std::vector<entry>& positions, const std::string& exchange, const std::string& timeframe, const double& balance, const int& checkCount, const int& networkErrorCount, const int returnEntryInfo = 0, const bool returnStatistics = true) {
+    std::string returnStatus(const std::vector<Entry>& positions, const std::string& exchange, const std::string& timeframe, const double& balance, const int& checkCount, const int& networkErrorCount, const int returnEntryInfo = 0, const bool returnStatistics = true) {
         // Input Check
         if (exchange.empty() || timeframe.empty()) {
             return "";
@@ -386,19 +437,20 @@ namespace order {
 
                 statusData += std::to_string(c.index) + ") ";
                 statusData += std::to_string(c.enteredCandle.open_time) + " ";
-                switch (c.type) {
-                    case entry::Long: statusData += "Long"; break;
-                    case entry::Short: statusData += "Short"; break;
+                switch (c.direction) {
+                    case Entry::Long: statusData += "Long"; break;
+                    case Entry::Short: statusData += "Short"; break;
 
                 }
                 statusData += "  ";
                 switch (c.status) {
-                    case entry::result::Open: statusData += "Open"; break;
-                    case entry::result::Close: statusData += "Close"; break;
-                    case entry::result::TP: statusData += "TP"; break;
-                    case entry::result::SL: statusData += "SL"; break;
-                    case entry::result::Fail: statusData += "Fail"; break;
-                    case entry::result::Exitfail: statusData += "ExitFail"; break;
+                    case Entry::Result::Open: statusData += "Open"; break;
+                    case Entry::Result::Wait: statusData += "Wait"; break;
+                    case Entry::Result::Close: statusData += "Close"; break;
+                    case Entry::Result::TP: statusData += "TP"; break;
+                    case Entry::Result::SL: statusData += "SL"; break;
+                    case Entry::Result::Fail: statusData += "Fail"; break;
+                    case Entry::Result::ExitFail: statusData += "ExitFail"; break;
 
                 }
                 statusData += " ";
@@ -436,7 +488,7 @@ namespace order {
             for (const auto& c : positions) {
                 maxQuantity = minQuantity = c.quantity;
 
-                if (c.status == entry::result::TP || c.status == entry::result::SL) {
+                if (c.status == Entry::Result::TP || c.status == Entry::Result::SL) {
                     maxProfit = minProfit = (statisticBalance * c.riskReward) / 100.0;
                     maxLoss = minLoss = -(statisticBalance * c.riskPercentage) / 100.0;
                     break;
@@ -453,11 +505,11 @@ namespace order {
 
                 // Total Values
                 totalQuantity += c.quantity;
-                if (c.status == entry::result::TP) {
+                if (c.status == Entry::Result::TP) {
                     statisticBalance += profit;
                     totalProfit += profit;
                     
-                } else if (c.status == entry::result::SL) {
+                } else if (c.status == Entry::Result::SL) {
                     statisticBalance += loss;
                     totalLoss += loss;
 
@@ -551,20 +603,20 @@ namespace order {
             double loss = (newBalance * c.riskPercentage) / 100;
 
 
-            if (c.status == entry::result::Open) {
+            if (c.status == Entry::Result::Open) {
                 totalOPEN++;
 
-            } else if (c.status == entry::result::TP) {
+            } else if (c.status == Entry::Result::TP) {
                 newBalance += profit;
                 totalRR += c.riskReward;
                 totalTP++;
                 
-            } else if (c.status == entry::result::SL) {
+            } else if (c.status == Entry::Result::SL) {
                 newBalance -= loss;
                 totalRR -= c.riskPercentage;
                 totalSL++;
 
-            } else if (c.status == entry::result::Fail || c.status == entry::result::Exitfail) {
+            } else if (c.status == Entry::Result::Fail || c.status == Entry::Result::ExitFail) {
                 totalFail++;
             }
         }
