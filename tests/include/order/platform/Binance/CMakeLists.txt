@@ -42,7 +42,7 @@ endif()
 # Find Librarys
 find_package(OpenSSL REQUIRED)  # OpenSSL
 find_package(CURL REQUIRED)  # CURL
-find_package(Boost REQUIRED CONFIG COMPONENTS thread)  # Boost (system, thread, asio, beast ssl)
+find_package(Boost REQUIRED CONFIG COMPONENTS system thread)  # Boost (system, thread, asio, beast ssl)
 
 
 # Executable
@@ -56,5 +56,6 @@ target_link_libraries(${TARGET_NAME}${EXE_SUFFIX} PRIVATE
     OpenSSL::SSL
     OpenSSL::Crypto
     CURL::libcurl
+    Boost::system
     Boost::thread
 )
