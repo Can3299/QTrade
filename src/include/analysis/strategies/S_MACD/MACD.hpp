@@ -154,7 +154,7 @@ namespace sMACD {
             defaultOrderSettings.exchange,
             entrySide,
             defaultOrderSettings.orderType,
-            order::Entry::Result::Wait,
+            defaultOrderSettings.status,
             defaultOrderSettings.quantity,
             chartData.back().open,
             defaultOrderSettings.TPPrice,
