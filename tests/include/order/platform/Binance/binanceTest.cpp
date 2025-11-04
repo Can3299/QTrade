@@ -1,6 +1,5 @@
 #include <iostream>
 #include <string>
-#include <vector>
 
 #include "order/platform/Binance/binance.hpp"
 
@@ -226,16 +225,14 @@ int main() {
             cout << "| WebResponse errorMsg: " << result.errorMsg << endl;
         } else if (function == "6") {
             // binance::spot::setTPOrSL()
-            string API_Key, API_Secret, orderId, exchange, orderType, orderSide, positionSide, timeInForce;
+            string API_Key, API_Secret, orderId, exchange, orderSide, timeInForce;
             double quantity, tpPrice, slPrice;
             cout << "| Enter API Key: "; cin >> API_Key;
             cout << "| Enter API Secret: "; cin >> API_Secret;
             cout << "| Enter Order ID (e.g. TP_1-SL_1): "; cin >> orderId;
             cout << "| Enter Exchange (e.g. BTC/USDC): "; cin >> exchange;
-            cout << "| Enter Order Type (e.g. TAKE_PROFIT_MARKET-STOP_MARKET): "; cin >> orderType;
-            cout << "| Enter Side (BUY/SELL): "; cin >> orderSide;
+            cout << "| Enter Side (Buy/Sell): "; cin >> orderSide;
             cout << "| Enter Quantity (e.g. 1.0): "; cin >> quantity;
-            cout << "| Enter Position Side (BOTH/LONG/SHORT): "; cin >> positionSide;
             cout << "| Enter Take Profit Price (e.g. 100.0): "; cin >> tpPrice;
             cout << "| Enter Stop Loss Price (e.g. 100.0): "; cin >> slPrice;
             cout << "| Enter Time In Force (GTC/IOC/FOK): "; cin.ignore(); getline(cin, timeInForce);
@@ -256,13 +253,13 @@ int main() {
             }
 
             if (timeInForce == "GTC" || timeInForce.empty()) {
-                orderTIFVar == binance::TimeInForce::GTC;
+                orderTIFVar = binance::TimeInForce::GTC;
 
             } else if (timeInForce == "IOC") {
-                orderTIFVar == binance::TimeInForce::IOC;
+                orderTIFVar = binance::TimeInForce::IOC;
 
             } else if (timeInForce == "FOK") {
-                orderTIFVar == binance::TimeInForce::FOK;
+                orderTIFVar = binance::TimeInForce::FOK;
 
             } else {
                 cout << "|| Please enter a suitable timeInForce." << endl;
