@@ -43,7 +43,7 @@ void getMessages(vector<comm::result>& results, int64_t& lastUpdateId, const flo
 
 
 int main(int argc, char* argv[]) {
-    writeLogFile({"INFO", "main", "Program started"});
+    log.write({"INFO", "main", "Program started"});
     vector<comm::result> results;
     int64_t lastUpdateId = 0;
     int resultsBeforeSize = results.size();
@@ -600,6 +600,6 @@ int main(int argc, char* argv[]) {
     }
 
 
-    writeLogFile({"INFO", "main", "Program ended"});
+    log.write({"INFO", "main", "Program ended"});
     return 0;
 }

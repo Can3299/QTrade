@@ -79,7 +79,7 @@ string backtest(const string& symbol, const string& timeframe, const int& candle
     string backtestAddr = "https://api.binance.com/api/v3/klines?symbol=" + symbol + "&interval=" + timeframe + "&limit=" + to_string(candleDataLength);
 
     if (!getData(chartData, backtestAddr)) {
-        writeLogFile("backtest Error: Network Error.", "./data/tradingBot.log");
+        log.write("backtest Error: Network Error.", "./data/tradingBot.log");
         cout << "Network Error" << endl;
         return;
     }

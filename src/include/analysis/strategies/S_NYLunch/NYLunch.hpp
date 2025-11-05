@@ -10,6 +10,8 @@
     #include <thread>
     #include <algorithm>
 
+    #define EXTRA_USE_TIME
+
     #include "network.hpp"
     #include "ASCIIColors.hpp"
 #endif
@@ -33,7 +35,7 @@ namespace sNewYorkLunch {
     };
 
 
-    bool findEntry(std::vector<Candle>& chartData, std::vector<varKillzones>& killzoneHighLow, std::vector<order::Entry>& positions, order::Entry defaultOrderSettings, entryProtection entryProtectionRules, order::entryProtection entryProtectionRules_order) {
+    bool findEntry(std::vector<Candle>& chartData, std::vector<varKillzones>& killzoneHighLow, std::vector<order::Entry>& positions, order::Entry defaultOrderSettings, EntryProtection entryProtectionRules, order::EntryProtection entryProtectionRules_order) {
         // Input Check
         if (chartData.empty() || killzoneHighLow.empty()) {
             return false;
@@ -121,7 +123,7 @@ namespace sNewYorkLunch {
         newEntry.entryIsOpen = false;
 
         if (order::addPosition(chartData, positions, newEntry, entryProtectionRules_order)) {
-            writeLogFile({"INFO", "NYLunch findEntry", "New Entry opened"});
+            log.write({"INFO", "NYLunch findEntry", "New Entry opened"});
             return true;
         }
         return false;
@@ -212,7 +214,7 @@ namespace sNewYorkLunch {
             chartData = getUnlimitedChartData(exchange, timeframe, time);
             if (chartData.empty()) {
                 networkErrorCount++;
-                writeLogFile({"ERROR", "MACD Backtest", "Network Error"});
+                log.write({"ERROR", "MACD Backtest", "Network Error"});
             }
             chartData.pop_back();  // Remove the last Candle because the last Candle is open
 

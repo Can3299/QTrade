@@ -12,7 +12,7 @@ string GlobalLogFile = "./data/QTrade.log";
 
 
 int main() {
-    writeLogFile({"INFO", "main", "Program started"});
+    log.write({"INFO", "main", "Program started"});
     string market;
     string function;
 
@@ -292,6 +292,6 @@ int main() {
     }
 
 
-    writeLogFile({"INFO", "main", "Program ended"});
+    log.write({"INFO", "main", "Program ended"});
     return 0;
 }

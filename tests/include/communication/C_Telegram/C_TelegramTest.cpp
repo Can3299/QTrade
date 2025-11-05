@@ -14,7 +14,7 @@ namespace comm {
 
 
 int main(int argc, char* argv[]) {
-    writeLogFile({"INFO", "main", "Program started"});
+    log.write({"INFO", "main", "Program started"});
     string functionName;  // getUpdates / sendMessage
     string messageParameter;
 
@@ -165,6 +165,6 @@ int main(int argc, char* argv[]) {
     }
 
 
-    writeLogFile({"INFO", "main", "Program ended"});
+    log.write({"INFO", "main", "Program ended"});
     return 0;
 }

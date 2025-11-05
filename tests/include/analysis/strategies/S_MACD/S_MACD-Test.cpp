@@ -1,21 +1,29 @@
 #include <iostream>
 
 #define STRATEGY_USE_TESTING
+#define EXTRA_USE_TIME
 
 #include "ExtraLog.hpp"
 #include "order/order.hpp"
-#include "ASCIIColors.hpp"
+#include "network.hpp"
 #include "analysis/strategies/S_MACD/MACD.hpp"
 #include "order/platform/Binance/binance.hpp"
+#include "ASCIIColors.hpp"
+#include "extra.hpp"
 
 using namespace std;
 
 
-string GlobalLogFile = "./data/QTrade.log";
+ExtraLog OrderLog("./data/QTrade.log");
+ExtraLog NetworkLog("./data/QTrade.log");
+ExtraLog BinanceLog("./data/QTrade.log");
+ExtraLog StrategyLog("./data/QTrade.log");
+ExtraLog ExtraHppLog("./data/QTrade.log");
 
 
 int main() {
-    writeLogFile({"INFO", "main", "Program started"});
+    ExtraLog log("./data/QTrade.log");
+    log.write({"INFO", "main", "S_MACD-Test was started."});
     string answer;
 
 
@@ -49,7 +57,7 @@ int main() {
 
     // Settings
     defaultOrderSettings.exchange = exchange;
-    defaultOrderSettings.status = order::Entry::Result::Wait;
+    defaultOrderSettings.status = order::Entry::Result::Open;
     defaultOrderSettings.quantity = 0.0;
     defaultOrderSettings.entryPrice = 0.0;
     defaultOrderSettings.TPPrice = 0.0;
@@ -136,6 +144,7 @@ int main() {
     if (answer == "0" || answer == "Real(Binance)") {  // Real Entry
         ifstream dataFile("./keys.test");
         if (!dataFile.is_open()) {
+            log.write({"ERROR", "main", "The \"./keys.test\" file for secrets was not found | Please save the secrets in the \"./keys.test\" file with the \"API-KEY\" on the first line and the \"SECRET-KEY\" on the second line."});
             cout << "| Please save the password in the \"./keys.test\" file with the \"API Key\" on the first line and the \"SECRET Key\" on the second line." << endl;
             return 1;
         }
@@ -164,13 +173,13 @@ int main() {
         APICache.clear();
 
 
+        //binance::spot::setOrderSettings();
+
         entryProtectionRules_order.quantityStepSize = binance::spot::getQuantityStepSize(exchange);
 
         int oldPositionsSize = positions.size();
         int checkCount = 0;
         int networkErrorCount = 0;
-
-        //binance::spot::setOrderSettings();
 
         if (getMethod == "websocket") {
             string exchangeLower = baseCurrency + quoteCurrency;
@@ -179,7 +188,6 @@ int main() {
             thread tWebsocket(conncetWebsocket, ref(chartData), "stream.binance.com", "9443", "/ws/" + exchangeLower + "@kline_" + timeframe, ref(apiAddr), ref(networkErrorCount), true);
             tWebsocket.detach();
         }
-
 
         while (true) {
             entryProtectionRules_order.balance = binance::spot::getBalance(API_Key, API_Secret, quoteCurrency);
@@ -226,7 +234,7 @@ int main() {
                 vector<order::Entry> newPositions;
 
                 for (const auto& c : positions) {
-                    if (c.status == order::Entry::Result::Wait) {
+                    if (c.status == defaultOrderSettings.status) {
                         newPositions.push_back(c);
 
                     }
@@ -235,25 +243,24 @@ int main() {
 
                 if (!newPositions.empty()) {
                     for (const auto& c : newPositions) {
-                        writeLogFile({"INFO", "main", "Opening New Entry"});
-                        const WebResponse entryResponse = binance::spot::placeOrder(API_Key, API_Secret, "OR_" + to_string(c.index), exchange, ((c.direction == order::Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), binance::OrderType::Market, c.quantity);
+                        const WebResponse placeOrderResponse = binance::spot::placeOrder(API_Key, API_Secret, "OR_" + to_string(c.index), exchange, ((c.direction == order::Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), binance::OrderType::Market, c.quantity);
 
-                        if (entryResponse.success) {
-                            binance::spot::setTPOrSL(API_Key, API_Secret, "TP-SL_" + to_string(c.index), exchange, ((c.direction == order::Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), c.quantity, c.TPPrice, c.SLPrice, binance::TimeInForce::GTC);
+                        if (placeOrderResponse.success) {
+                            const WebResponse setTPOrSLResponse = binance::spot::setTPOrSL(API_Key, API_Secret, "TP-SL_" + to_string(c.index), exchange, ((c.direction == order::Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), c.quantity, c.TPPrice, c.SLPrice, binance::TimeInForce::GTC);
                         }
 
 
                         // Change Is Open
                         for (auto& p : positions) {
                             if (p.index == c.index) {
-                                if (!entryResponse.success) {
+                                if (!placeOrderResponse.success) {
                                     p.status = order::Entry::Result::Fail;
-                                    writeLogFile({"WARNING", "main", "Failed to open Position | Index: " + to_string(p.index)});
+                                    log.write({"WARNING", "main", "Failed to open Position | Index: " + to_string(p.index)});
                                 }
 
 
                                 p.status = order::Entry::Result::Open;
-                                writeLogFile({"INFO", "main", "Opening a new Position | Index: " + to_string(p.index)});
+                                log.write({"INFO", "main", "Opening a new Position | Index: " + to_string(p.index)});
                             }
                         }
                     }
@@ -265,7 +272,7 @@ int main() {
 
             for (auto& c : positions) {
                 if ((c.status == order::Entry::Result::TP || c.status == order::Entry::Result::SL)) {
-                    writeLogFile({"INFO", "main", "Getting out of Position | Index: " + to_string(c.index)});
+                    log.write({"INFO", "main", "Getting out of Position | Index: " + to_string(c.index)});
                     //const WebResponse cancelResponse = binance::spot::cancelOrder();
                 }
             }
@@ -298,13 +305,13 @@ int main() {
         cout << sMACD::backtest(exchange, timeframe, backtestTime, defaultOrderSettings, entryProtectionRules_smacd, entryProtectionRules_order, settings_macd, settings_supertrend);
 
     } else {
-        writeLogFile({"ERROR", "main", "No suitable option was selected."});
+        log.write({"ERROR", "main", "No suitable option was selected."});
         cerr << "Please enter a suitable option." << endl;
         return 1;
 
     }
 
 
-    writeLogFile({"INFO", "main", "Program ended"});
+    log.write({"INFO", "main", "Program ended"});
     return 0;
 }

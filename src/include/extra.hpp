@@ -1,16 +1,18 @@
 #pragma once
+#include "ExtraLog.hpp"
 
 
-#ifdef USE_TIME
+extern ExtraLog ExtraHppLog;
+
+
+#ifdef EXTRA_USE_TIME
     #include <string>
     #include <cstdint>
-
-    #include "ExtraLog.hpp"
 
 
     int64_t timeToSec(const std::string time) {
         if (time.empty()) {
-            writeLogFile({"WARNING", "EXTRA timeToSec", "Input Time is empty"});
+            ExtraHppLog.write({"WARNING", "EXTRA timeToSec", "Input Time is empty"});
             return 0;
         }
 
@@ -20,7 +22,7 @@
         try {
             value = std::stod(time.substr(0, time.length() - 1));
         } catch (const std::exception& e) {
-            writeLogFile({"WARNING", "EXTRA timeToSec", "Time Parsing failure"});
+            ExtraHppLog.write({"WARNING", "EXTRA timeToSec", "Time Parsing failure"});
             return 0;  // Parsing failure
         }
 

@@ -10,6 +10,9 @@
 // Binance / https://www.binance.com/en/binance-api
 
 
+extern ExtraLog BinanceLog;
+
+
 namespace binance {
     inline constexpr const char* name = "Binance";
     inline constexpr const char* developer = "QTrade";
@@ -78,7 +81,7 @@ namespace binance {
 
 
             if (response.success) {
-                writeLogFile({"INFO", "BINANCE getBalance", "The balance was successfully received"});
+                BinanceLog.write({"INFO", "BINANCE getBalance", "The balance was successfully received"});
                 json jBalance = json::parse(response.body);
 
                 if (jBalance.contains("balances")) {
@@ -90,7 +93,7 @@ namespace binance {
                     }
                 }
             } else {
-                writeLogFile({"WARNING", "BINANCE getBalance", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                BinanceLog.write({"WARNING", "BINANCE getBalance", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
 
@@ -118,7 +121,7 @@ namespace binance {
             response = checkResponse(response);
 
             if (response.success) {
-                writeLogFile({"INFO", "BINANCE getBalance", "The balance was successfully received"});
+                BinanceLog.write({"INFO", "BINANCE getBalance", "The balance was successfully received"});
                 json jBalance = json::parse(response.body);
 
                 if (jBalance.contains("balances")) {
@@ -139,7 +142,7 @@ namespace binance {
                     }
                 }
             } else {
-                writeLogFile({"WARNING", "BINANCE getBalance", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                BinanceLog.write({"WARNING", "BINANCE getBalance", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
 
@@ -168,7 +171,7 @@ namespace binance {
             // Check Response
             response = checkResponse(response);
             if (!response.success) {
-                writeLogFile({"WARNING", "BINANCE getOpenOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                BinanceLog.write({"WARNING", "BINANCE getOpenOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
             if (response.success) {
@@ -196,7 +199,7 @@ namespace binance {
                         }
                     }
                 } catch(const std::exception& e) {
-                    writeLogFile({"WARNING", "BINANCE getQuantityStepSize", "Json parse failure"});
+                    BinanceLog.write({"WARNING", "BINANCE getQuantityStepSize", "Json parse failure"});
                     return stepSize;
                 }
                 
@@ -205,10 +208,10 @@ namespace binance {
 
             // When not changed
             if (stepSize == -1.0) {
-                writeLogFile({"WARNING", "BINANCE getQuantityStepSize", "Could not get Step Size"});
+                BinanceLog.write({"WARNING", "BINANCE getQuantityStepSize", "Could not get Step Size"});
                 return stepSize;
             } else {
-                writeLogFile({"INFO", "BINANCE getQuantityStepSize", "The Step Size was successfully Founded."});
+                BinanceLog.write({"INFO", "BINANCE getQuantityStepSize", "The Step Size was successfully Founded."});
             }
 
 
@@ -239,7 +242,7 @@ namespace binance {
             // Check Response
             response = checkResponse(response);
             if (!response.success) {
-                writeLogFile({"WARNING", "BINANCE getOpenOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                BinanceLog.write({"WARNING", "BINANCE getOpenOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
             return response;
@@ -247,13 +250,13 @@ namespace binance {
 
 
         std::vector<WebResponse> setOrderSettings() {
-            writeLogFile({"ERROR", "BINANCE setOrderSettings", "setOrderSettings function is unavailable."});
+            BinanceLog.write({"ERROR", "BINANCE setOrderSettings", "setOrderSettings function is unavailable."});
             exit(1);
         }
 
         // https://developers.binance.com/docs/binance-spot-api-docs/rest-api/trading-endpoints
         WebResponse placeOrder(const std::string& API_Key, const std::string& API_Secret, const std::string& orderId, std::string exchange, const Side& orderSide, const OrderType& orderType, const double& quantity) {
-            writeLogFile({"INFO", "BINANCE placeOrder", "placeOrder used"});
+            BinanceLog.write({"INFO", "BINANCE placeOrder", "placeOrder used"});
             // Spot
             std::string sBaseUrl = "https://api.binance.com";
             std::string sEndPoint = "/api/v3/order";
@@ -316,7 +319,7 @@ namespace binance {
             // Check Response
             response = checkResponse(response);
             if (!response.success) {
-                writeLogFile({"WARNING", "BINANCE placeOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                BinanceLog.write({"WARNING", "BINANCE placeOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
             return response;
@@ -324,7 +327,7 @@ namespace binance {
 
         // https://developers.binance.com/docs/binance-spot-api-docs/rest-api/trading-endpoints#new-oco---deprecated-trade
         WebResponse setTPOrSL(const std::string& API_Key, const std::string& API_Secret, const std::string& orderId, std::string exchange, const Side& orderSide,  const double& quantity, const double& tpPrice, const double& slPrice, const TimeInForce& orderTIF = TimeInForce::GTC) {
-            writeLogFile({"INFO", "BINANCE setTPOrSL", "setTPOrSL used"});
+            BinanceLog.write({"INFO", "BINANCE setTPOrSL", "setTPOrSL used"});
             // Spot
             std::string sBaseUrl = "https://api.binance.com";
             std::string sEndPoint = "/api/v3/order/oco";
@@ -378,7 +381,7 @@ namespace binance {
             // Check Response
             response = checkResponse(response);
             if (!response.success) {
-                writeLogFile({"WARNING", "BINANCE setTPOrSL", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                BinanceLog.write({"WARNING", "BINANCE setTPOrSL", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body + "."});
             }
 
             return response;
@@ -417,7 +420,7 @@ namespace binance {
 
 
             if (response.success) {
-                writeLogFile({"INFO", "BINANCE getBalance", "The balance was successfully received"});
+                BinanceLog.write({"INFO", "BINANCE getBalance", "The balance was successfully received"});
                 json jBalance = json::parse(response.body);
 
                 if (jBalance.contains("assets")) {
@@ -428,7 +431,7 @@ namespace binance {
                     }
                 }
             } else {
-                writeLogFile({"WARNING", "BINANCE getBalance", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                BinanceLog.write({"WARNING", "BINANCE getBalance", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
 
@@ -455,7 +458,7 @@ namespace binance {
             response = checkResponse(response);
 
             if (response.success) {
-                writeLogFile({"INFO", "BINANCE getBalance", "The balance was successfully received"});
+                BinanceLog.write({"INFO", "BINANCE getBalance", "The balance was successfully received"});
                 json jBalance = json::parse(response.body);
 
                 if (jBalance.contains("assets")) {
@@ -475,7 +478,7 @@ namespace binance {
                     }
                 }
             } else {
-                writeLogFile({"WARNING", "BINANCE getBalance", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                BinanceLog.write({"WARNING", "BINANCE getBalance", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
 
@@ -503,7 +506,7 @@ namespace binance {
             // Check Response
             response = checkResponse(response);
             if (!response.success) {
-                writeLogFile({"WARNING", "BINANCE getOpenOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                BinanceLog.write({"WARNING", "BINANCE getOpenOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
             if (response.success) {
@@ -531,7 +534,7 @@ namespace binance {
                         }
                     }
                 } catch(const std::exception& e) {
-                    writeLogFile({"WARNING", "BINANCE getQuantityStepSize", "Json parse failure"});
+                    BinanceLog.write({"WARNING", "BINANCE getQuantityStepSize", "Json parse failure"});
                     return stepSize;
                 }
                 
@@ -540,10 +543,10 @@ namespace binance {
 
             // When not changed
             if (stepSize == -1.0) {
-                writeLogFile({"WARNING", "BINANCE getQuantityStepSize", "Could not get Step Size"});
+                BinanceLog.write({"WARNING", "BINANCE getQuantityStepSize", "Could not get Step Size"});
                 return stepSize;
             } else {
-                writeLogFile({"INFO", "BINANCE getQuantityStepSize", "The Step Size was successfully Founded."});
+                BinanceLog.write({"INFO", "BINANCE getQuantityStepSize", "The Step Size was successfully Founded."});
             }
 
 
@@ -574,7 +577,7 @@ namespace binance {
             // Check Response
             response = checkResponse(response);
             if (!response.success) {
-                writeLogFile({"WARNING", "BINANCE getOpenOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                BinanceLog.write({"WARNING", "BINANCE getOpenOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
             return response;
@@ -582,7 +585,7 @@ namespace binance {
 
 
         std::vector<WebResponse> setOrderSettings(const std::string& API_Key, const std::string& API_Secret, std::string exchange, std::string marginType = "ISOLATED", std::string assetMode = "false", std::string positionMode = "true", int leverage = 1) {  // marginType = ISOLATED/CROSSED | assetMode = "true": Multi-Assets Mode(Only In Cross Marjin)/"false": Single-Asset Mode | positionMode = "true": Hedge Mode/"false": One-way Mode | leverage = 0-125
-            writeLogFile({"INFO", "BINANCE setFuturesSettings", "setFuturesSettings used"});
+            BinanceLog.write({"INFO", "BINANCE setFuturesSettings", "setFuturesSettings used"});
             const std::string baseUrl = "https://fapi.binance.com";
             const std::string marginEndPoint = "/fapi/v1/marginType";
             const std::string assetModeEndPoint = "/fapi/v1/multiAssetsMargin";
@@ -637,7 +640,7 @@ namespace binance {
                 c = checkResponse(c);
 
                 if (!c.success) {
-                    writeLogFile({"WARNING", "BINANCE setFuturesSettings", "Some issues were found in \"responses "+ std::to_string(i) +" \" | ErrorMSG: " + c.errorMsg + " Body: " + c.body});
+                    BinanceLog.write({"WARNING", "BINANCE setFuturesSettings", "Some issues were found in \"responses "+ std::to_string(i) +" \" | ErrorMSG: " + c.errorMsg + " Body: " + c.body});
                 }
             }
 
@@ -674,14 +677,14 @@ namespace binance {
             // Check Response
             response = checkResponse(response);
             if (!response.success) {
-                writeLogFile({"WARNING", "BINANCE placeOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                BinanceLog.write({"WARNING", "BINANCE placeOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
             return response;
         }
 
         WebResponse setTPOrSL(const std::string& API_Key, const std::string& API_Secret, const std::string& orderId, std::string exchange, std::string orderType, std::string side, double quantity, double stopPrice, std::string positionSide = "BOTH", std::string timeInForce = "GTC") {  // stopPrice = TRIGGER_PRICE | timeInForce = GTC/IOC/FOK
-            writeLogFile({"INFO", "BINANCE setTPOrSL", "setTPOrSL used"});
+            BinanceLog.write({"INFO", "BINANCE setTPOrSL", "setTPOrSL used"});
             // For TP: TAKE_PROFIT_MARKET
             // For SL: STOP_MARKET
             // Futures
@@ -715,14 +718,14 @@ namespace binance {
             // Check Response
             response = checkResponse(response);
             if (!response.success) {
-                writeLogFile({"WARNING", "BINANCE setTPOrSL", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                BinanceLog.write({"WARNING", "BINANCE setTPOrSL", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
             return response;
         }
 
         WebResponse cancelOrder(const std::string& API_Key, const std::string& API_Secret, const std::string& orderId, std::string exchange) {
-            writeLogFile({"INFO", "BINANCE cancelOrder", "cancelOrder used"});
+            BinanceLog.write({"INFO", "BINANCE cancelOrder", "cancelOrder used"});
             // Can only be used in open orders/Could not be used in filled orders.
             const std::string fBaseUrl = "https://fapi.binance.com";
             const std::string fEndPoint = "/fapi/v1/order";
@@ -749,14 +752,14 @@ namespace binance {
             // Check Response
             response = checkResponse(response);
             if (!response.success) {
-                writeLogFile({"WARNING", "BINANCE cancelOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                BinanceLog.write({"WARNING", "BINANCE cancelOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
             return response;
         }
 
         void closeOrder() {
-            writeLogFile({"ERROR", "BINANCE closeOrder", "closeOrder function is unavailable."});
+            BinanceLog.write({"ERROR", "BINANCE closeOrder", "closeOrder function is unavailable."});
             exit(1);
         }
     }

@@ -1,10 +1,10 @@
 cmake_minimum_required(VERSION 3.20)
-#project(TestS_NYLunch VERSION 1.0)
+#project(S_NYLunch-Test VERSION 1.0)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin)
-set(TARGET_NAME "NYLunchTest")
+set(TARGET_NAME "S_NYLunch-Test")
 
 if (WIN32)
     set(EXE_SUFFIX ".exe")

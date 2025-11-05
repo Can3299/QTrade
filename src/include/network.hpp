@@ -11,7 +11,7 @@
 #include <openssl/hmac.h>
 #include <openssl/evp.h>
 
-#define USE_TIME
+#define EXTRA_USE_TIME
 
 #include "variable.h"
 #include "json.hpp"
@@ -21,12 +21,13 @@
 using json = nlohmann::json;
 using tcp = boost::asio::ip::tcp;
 namespace beast = boost::beast;  // Boost.Beast
-namespace http = beast::http;  // HTTP (gerekmeyebilir)
 namespace websocket = beast::websocket;
 namespace net = boost::asio;  // Boost.Asio
 
 // -lcurl -lssl -lcrypto -lboost_system
 
+
+extern ExtraLog NetworkLog;
 
 struct WebResponse {
     bool success = false;
@@ -63,7 +64,7 @@ std::string hmac_sha256(const std::string& key, const std::string& data) {
 std::vector<Candle> getChartData(const std::string& apiAddr) {
     // Input Check
     if (apiAddr.empty()) {
-        writeLogFile({"WARNING", "NETWORK getChartData", "\"apiAddr\" is empty"});
+        NetworkLog.write({"WARNING", "NETWORK getChartData", "\"apiAddr\" is empty"});
         return {};
     }
 
@@ -75,7 +76,7 @@ std::vector<Candle> getChartData(const std::string& apiAddr) {
     {
         CURL* curl = curl_easy_init();
         if (!curl) {
-            writeLogFile({"WARNING", "NETWORK getChartData", "CURL init error"});
+            NetworkLog.write({"WARNING", "NETWORK getChartData", "CURL init error"});
             return returnData;
         }
 
@@ -92,13 +93,13 @@ std::vector<Candle> getChartData(const std::string& apiAddr) {
 
         // Check Output
         if (res != CURLE_OK) {
-            writeLogFile({"WARNING", "NETWORK getChartData", curl_easy_strerror(res)});
+            NetworkLog.write({"WARNING", "NETWORK getChartData", curl_easy_strerror(res)});
             std::cerr << "cURL Error: " << curl_easy_strerror(res) << std::endl;
             return returnData;
         }
 
         if (readBuffer.empty()) {
-            writeLogFile({"WARNING", "NETWORK getChartData", "readBuffer is Empty, could not get Data"});
+            NetworkLog.write({"WARNING", "NETWORK getChartData", "readBuffer is Empty, could not get Data"});
             return returnData;
         }
 
@@ -112,12 +113,12 @@ std::vector<Candle> getChartData(const std::string& apiAddr) {
 
         // Check Json Data
         if (j.empty()) {
-            writeLogFile({"WARNING", "NETWORK getChartData", "Could not start json Parse"});
+            NetworkLog.write({"WARNING", "NETWORK getChartData", "Could not start json Parse"});
             return returnData;
         };
 
         if (!j.is_array()) {
-            writeLogFile({"WARNING", "NETWORK getChartData", "Json Parse is not Array"});
+            NetworkLog.write({"WARNING", "NETWORK getChartData", "Json Parse is not Array"});
             return returnData;
         }
 
@@ -136,26 +137,26 @@ std::vector<Candle> getChartData(const std::string& apiAddr) {
         }
     } catch (const std::exception& e) {
         std::cerr << "JSON parse error: " << e.what() << std::endl;
-        writeLogFile({"WARNING", "NETWORK getChartData", e.what()});
+        NetworkLog.write({"WARNING", "NETWORK getChartData", e.what()});
         return returnData;
     }
 
 
     // Check Output
     if (returnData.empty()) {
-        writeLogFile({"WARNING", "NETWORK getChartData", "Connot transfer Data to Json"});
+        NetworkLog.write({"WARNING", "NETWORK getChartData", "Connot transfer Data to Json"});
         return returnData;
     }
 
 
-    writeLogFile({"INFO", "NETWORK getChartData", "getChartData used"});
+    NetworkLog.write({"INFO", "NETWORK getChartData", "getChartData used"});
     return returnData;
 }
 
 std::vector<Candle> getUnlimitedChartData(std::string exchange, const std::string timeframe, const std::string time) {
     // Input Check
     if (exchange.empty() || timeframe.empty() || time.empty()) {
-        writeLogFile({"WARNING", "NETWORK getUnlimitedChartData", "\"symbol\" or \"timeframe\" or \"time\" is empty"});
+        NetworkLog.write({"WARNING", "NETWORK getUnlimitedChartData", "\"symbol\" or \"timeframe\" or \"time\" is empty"});
         return {};
     }
 
@@ -213,12 +214,12 @@ std::vector<Candle> getUnlimitedChartData(std::string exchange, const std::strin
     }
 
 
-    writeLogFile({"INFO", "NETWORK getUnlimitedChartData", "getUnlimitedData used"});
+    NetworkLog.write({"INFO", "NETWORK getUnlimitedChartData", "getUnlimitedData used"});
     return returnData;
 }
 
 void conncetWebsocket(std::vector<Candle>& chartData, const std::string host, const std::string port, const std::string target, const std::string& apiAddr, int& networkErrorCount, bool getOpenCandle = true) {
-    writeLogFile({"INFO", "NETWORK conncetWebsocket", "conncetWebsocket used"});
+    NetworkLog.write({"INFO", "NETWORK conncetWebsocket", "conncetWebsocket used"});
     bool pingDoOnce = false;
 
 
@@ -250,10 +251,10 @@ void conncetWebsocket(std::vector<Candle>& chartData, const std::string host, co
 
             if (chartData.empty()){
                 chartData = getChartData(apiAddr);
-                writeLogFile({"INFO", "NETWORK conncetWebsocket", "getData was executed by conncetWebsocket"});
+                NetworkLog.write({"INFO", "NETWORK conncetWebsocket", "getData was executed by conncetWebsocket"});
 
                 if (chartData.empty()) {
-                    writeLogFile({"WARNING", "NETWORK conncetWebsocket", "Connot get chartData by getData"});
+                    NetworkLog.write({"WARNING", "NETWORK conncetWebsocket", "Connot get chartData by getData"});
                     return;
                 }
             }
@@ -268,7 +269,7 @@ void conncetWebsocket(std::vector<Candle>& chartData, const std::string host, co
                             ws.ping({});
                             std::this_thread::sleep_for(std::chrono::seconds(60));
                         } catch (...) {
-                            writeLogFile({"INFO", "NETWORK conncetWebsocket", "Could not send a Ping to the server"});
+                            NetworkLog.write({"INFO", "NETWORK conncetWebsocket", "Could not send a Ping to the server"});
                             std::cerr << "Ping failed." << std::endl;
                             break;
                         }
@@ -326,7 +327,7 @@ void conncetWebsocket(std::vector<Candle>& chartData, const std::string host, co
                         }
                     }
                 } catch(const std::exception& e) {
-                    writeLogFile({"WARNING", "NETWORK conncetWebsocket", e.what()});
+                    NetworkLog.write({"WARNING", "NETWORK conncetWebsocket", e.what()});
                     std::cerr << "JSON parse error: " << e.what() << std::endl;
 
                 }
@@ -334,8 +335,8 @@ void conncetWebsocket(std::vector<Candle>& chartData, const std::string host, co
         } catch(const std::exception& e) {
             std::cerr << "WebSocket Error(connectWebsocket): " << e.what() << std::endl;
             std::cerr << "WebSocket will be reconnected in 10 seconds." << std::endl;
-            writeLogFile({"WARNING", "NETWORK conncetWebsocket", e.what()});
-            writeLogFile({"INFO", "NETWORK conncetWebsocket", "WebSocket will be reconnected in 10 seconds"});
+            NetworkLog.write({"WARNING", "NETWORK conncetWebsocket", e.what()});
+            NetworkLog.write({"INFO", "NETWORK conncetWebsocket", "WebSocket will be reconnected in 10 seconds"});
             chartData.clear();
             networkErrorCount++;
             std::this_thread::sleep_for(std::chrono::seconds(10));
@@ -346,7 +347,7 @@ void conncetWebsocket(std::vector<Candle>& chartData, const std::string host, co
 
 
 WebResponse sendRequest(const std::string& httpMethod, const std::string& endpoint, const std::string& query = "", const std::string body = "") {
-    writeLogFile({"INFO", "NETWORK sendRequest", "sendRequest used"});
+    NetworkLog.write({"INFO", "NETWORK sendRequest", "sendRequest used"});
     WebResponse response;
     std::string fullUrl = endpoint;
     
@@ -359,7 +360,7 @@ WebResponse sendRequest(const std::string& httpMethod, const std::string& endpoi
     {
         CURL* curl = curl_easy_init();
         if (!curl) {
-            writeLogFile({"WARNING", "NETWORK sendRequest", "CURL init error"});
+            NetworkLog.write({"WARNING", "NETWORK sendRequest", "CURL init error"});
 
             response.success = false;
             return response;
@@ -403,7 +404,7 @@ WebResponse sendRequest(const std::string& httpMethod, const std::string& endpoi
 }
 
 WebResponse sendSignedRequest(const std::string& httpMethod, const std::string& apiKey, const std::string& endpoint, const std::string& query, const std::string& signature, const std::string body = "") {
-    writeLogFile({"INFO", "NETWORK sendSignedRequest", "sendSignedRequest used"});
+    NetworkLog.write({"INFO", "NETWORK sendSignedRequest", "sendSignedRequest used"});
     WebResponse response;
     std::string fullUrl = endpoint;
 
@@ -420,7 +421,7 @@ WebResponse sendSignedRequest(const std::string& httpMethod, const std::string& 
     {
         CURL* curl = curl_easy_init();
         if (!curl) {
-            writeLogFile({"WARNING", "NETWORK sendSignedRequest", "CURL init error"});
+            NetworkLog.write({"WARNING", "NETWORK sendSignedRequest", "CURL init error"});
 
             response.success = false;
             return response;

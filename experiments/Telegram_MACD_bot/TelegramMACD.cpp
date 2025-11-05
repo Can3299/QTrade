@@ -3,7 +3,7 @@
 #include <thread>
 #include <fstream>
 
-#define USE_TIME
+#define EXTRA_USE_TIME
 #define STRATEGY_USE_TESTING
 
 #include "communication/C_Telegram.hpp"
@@ -147,7 +147,7 @@ int main(int argc, char* argv[]) {
 
     // Settings
     defaultOrderSettings.exchange = exchange;
-    defaultOrderSettings.status = order::Entry::Result::Wait;
+    defaultOrderSettings.status = order::Entry::Result::Open;
     defaultOrderSettings.quantity = 0.0;
     defaultOrderSettings.entryPrice = 0.0;
     defaultOrderSettings.TPPrice = 0.0;

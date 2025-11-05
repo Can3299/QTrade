@@ -2,6 +2,7 @@
 #include <string>
 #include <vector>
 
+#include "ExtraLog.hpp"
 #include "variable.h"
 #include "I_EMA.hpp"
 

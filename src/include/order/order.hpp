@@ -8,6 +8,9 @@
 #include "ExtraLog.hpp"
 
 
+extern ExtraLog OrderLog;
+
+
 namespace order {
     struct Entry {
         enum Direction {Long, Short};
@@ -68,12 +71,12 @@ namespace order {
     bool addPosition(const std::vector<Candle>& chartData, std::vector<Entry>& positions, const Entry& orderInformation, const EntryProtection& entryProtectionRules) {  // Success or Fail
         // Input Check
         if (chartData.empty()) {
-            writeLogFile({"WARNING", "ORDER addPosition", "chartData ise empty."});
+            OrderLog.write({"WARNING", "ORDER addPosition", "chartData ise empty."});
             return false;
         }
 
         if (orderInformation.analizedCandle.index == 0 || orderInformation.enteredCandle.index == 0) {
-            writeLogFile({"WARNING", "ORDER addPosition", "\"orderInfo.analizedCandleIndex\" was not assigned or was given as \"0\"."});
+            OrderLog.write({"WARNING", "ORDER addPosition", "\"orderInfo.analizedCandleIndex\" was not assigned or was given as \"0\"."});
             return false;
         }
 
@@ -181,32 +184,32 @@ namespace order {
         if (entryProtectionRules.useProtectionRules && entryProtectionRules.checkOrder) {
             if (orderInformation.direction == Entry::Direction::Long) {
                 if (order.TPPrice <= order.entryPrice) {
-                    writeLogFile({"WARNING", "ORDER addPosition", "\"order.TPPrice\" could not set truly"});
+                    OrderLog.write({"WARNING", "ORDER addPosition", "\"order.TPPrice\" could not set truly"});
                     return false;
 
                 }
 
                 if (order.SLPrice >= order.entryPrice) {
-                    writeLogFile({"WARNING", "ORDER addPosition", "\"order.SLPrice\" could not set truly"});
+                    OrderLog.write({"WARNING", "ORDER addPosition", "\"order.SLPrice\" could not set truly"});
                     return false;
 
                 }
             } else if (orderInformation.direction == Entry::Direction::Short) {
                 if (order.TPPrice >= order.entryPrice) {
-                    writeLogFile({"WARNING", "ORDER addPosition", "\"order.TPPrice\" could not set truly"});
+                    OrderLog.write({"WARNING", "ORDER addPosition", "\"order.TPPrice\" could not set truly"});
                     return false;
 
                 }
 
                 if (order.SLPrice <= order.entryPrice) {
-                    writeLogFile({"WARNING", "ORDER addPosition", "\"order.SLPrice\" could not set truly"});
+                    OrderLog.write({"WARNING", "ORDER addPosition", "\"order.SLPrice\" could not set truly"});
                     return false;
 
                 }
             }
 
             if (order.quantity == 0.0) {
-                writeLogFile({"WARNING", "ORDER addPosition", "\"order.quantity\" could not set truly"});
+                OrderLog.write({"WARNING", "ORDER addPosition", "\"order.quantity\" could not set truly"});
                 return false;
             }
         }
@@ -223,7 +226,7 @@ namespace order {
                 }
 
                 if (!isEntrySuitable) {
-                    writeLogFile({"WARNING", "ORDER addPosition", "The position does not comply with \"entryProtectionRules.entrySuitableDirections\"."});
+                    OrderLog.write({"WARNING", "ORDER addPosition", "The position does not comply with \"entryProtectionRules.entrySuitableDirections\"."});
                     return false;
                 }
             }
@@ -334,7 +337,7 @@ namespace order {
                     }
 
                     if (!passed) {
-                        writeLogFile({"WARNING", "ORDER addPosition", "positions are empty or Previous and Current positions are the same"});
+                        OrderLog.write({"WARNING", "ORDER addPosition", "positions are empty or Previous and Current positions are the same"});
                         return false;
                     }
                 }
@@ -360,7 +363,7 @@ namespace order {
 
     bool checkEntrys(const std::vector<Candle>& chartData, std::vector<Entry>& positions) {
         if (chartData.empty() || positions.empty()) {
-            writeLogFile({"WARNING", "ORDER checkEntrys", "chartData or positions is empty"});
+            OrderLog.write({"WARNING", "ORDER checkEntrys", "chartData or positions is empty"});
             return false;
         }
 

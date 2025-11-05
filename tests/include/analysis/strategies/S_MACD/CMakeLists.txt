@@ -1,10 +1,10 @@
 cmake_minimum_required(VERSION 3.20)
-#project(TestS_MACD VERSION 1.0)
+#project(S_MACD-Test VERSION 1.0)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin)
-set(TARGET_NAME "MACDTest")
+set(TARGET_NAME "S_MACD-Test")
 
 if (WIN32)
     set(EXE_SUFFIX ".exe")
@@ -42,7 +42,7 @@ endif()
 # Find Librarys
 find_package(OpenSSL REQUIRED)  # OpenSSL
 find_package(CURL REQUIRED)  # CURL
-find_package(Boost REQUIRED CONFIG COMPONENTS thread)  # Boost (system, thread, asio, beast ssl)
+find_package(Boost REQUIRED CONFIG COMPONENTS system thread)  # Boost (system, thread, asio, beast ssl)
 
 
 # Executable
@@ -56,5 +56,6 @@ target_link_libraries(${TARGET_NAME}${EXE_SUFFIX} PRIVATE
     OpenSSL::SSL
     OpenSSL::Crypto
     CURL::libcurl
+    Boost::system
     Boost::thread
 )

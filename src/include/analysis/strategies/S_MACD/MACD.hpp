@@ -1,6 +1,7 @@
 #pragma once
 #include <vector>
 
+#include "ExtraLog.hpp"
 #include "variable.h"
 #include "order/order.hpp"
 #include "analysis/indicators/I_MACD.hpp"
@@ -11,11 +12,16 @@
     #include <string>
     #include <algorithm>
 
+    #define EXTRA_USE_TIME
+
     #include "network.hpp"
     #include "extra.hpp"
     #include "analysis/PriceAction.hpp"
     #include "ASCIIColors.hpp"
 #endif
+
+
+extern ExtraLog StrategyLog;
 
 
 // Strategy MACD
@@ -123,7 +129,7 @@ namespace sMACD {
                         return false;
                     }
                 } else {
-                    writeLogFile({"WARNING", "MACD findEntry", "Could not get Trend data for \"entryProtectionRules.trendProtection\""});
+                    StrategyLog.write({"WARNING", "MACD findEntry", "Could not get Trend data for \"entryProtectionRules.trendProtection\""});
                     return false;
                 }
             }
@@ -167,7 +173,7 @@ namespace sMACD {
         };
 
         if (order::addPosition(chartData, positions, newEntry, entryProtectionRules_order)) {
-            writeLogFile({"INFO", "MACD findEntry", "New Entry opened"});
+            StrategyLog.write({"INFO", "MACD findEntry", "New Entry opened"});
             return true;
         }
         return false;
@@ -266,7 +272,7 @@ namespace sMACD {
             chartData = getUnlimitedChartData(exchange, timeframe, time);
             if (chartData.empty()) {
                 networkErrorCount++;
-                writeLogFile({"ERROR", "MACD Backtest", "Network Error"});
+                StrategyLog.write({"ERROR", "MACD Backtest", "Network Error"});
             }
             chartData.pop_back();  // Remove the last Candle because the last Candle is open
 
@@ -322,7 +328,7 @@ namespace sMACD {
         };
 
         parameters findBestParameters(std::vector<bool> analyzeType = {true, true, true, true}) {
-            writeLogFile({"ERROR", "MACD findBestParameters", "findBestParameters function is unavailable."});
+            StrategyLog.write({"ERROR", "MACD findBestParameters", "findBestParameters function is unavailable."});
             exit(1);
             if (analyzeType[0]) {  // MACD Settings
                 settings_MACD settings_macd;

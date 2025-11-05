@@ -127,7 +127,7 @@ int main() {
 
                 } else {
                     cerr << "Cannnot open selected Config file." << endl;
-                    writeLogFile("Cannnot open selected Config file.", "./data/tradingBot.log");
+                    log.write("Cannnot open selected Config file.", "./data/tradingBot.log");
                     askQuestions = true;
                 }
             } else {
@@ -298,7 +298,7 @@ int main() {
                 APICache.push_back(configJsonData["API_Key"]);
             } else {
                 cerr << "Cannot get API_Key data" << endl;
-                writeLogFile("Cannot get API_Key data", "./data/tradingBot.log");
+                log.write("Cannot get API_Key data", "./data/tradingBot.log");
                 exit(1);
             }
 
@@ -309,7 +309,7 @@ int main() {
                 APICache.push_back(configJsonData["API_Secret"]);
             } else {
                 cerr << "Cannot get API_Key data" << endl;
-                writeLogFile("Cannot get API_Key data", "./data/tradingBot.log");
+                log.write("Cannot get API_Key data", "./data/tradingBot.log");
                 exit(1);
             }
         }
@@ -362,7 +362,7 @@ int main() {
         setFuturesSettings(API_Key, API_Secret, symbol, "ISOLATED", "false", "true", 25);
         balance = getAccountBalance(API_Key, API_Secret, symbol, "FUTURES");
     } else {
-        writeLogFile("Please enter an appropriate trader type", "./data/tradingBot.log");
+        log.write("Please enter an appropriate trader type", "./data/tradingBot.log");
         exit(1);
     }
     beforeBalance = balance;
@@ -426,26 +426,26 @@ int main() {
 
                 for (const auto& c : newPositions) {
                     string positionData = c.result + "        " + (c.isOpen == true ? "true" : "false");
-                    writeLogFile(positionData, "./data/tradingBot.log");
+                    log.write(positionData, "./data/tradingBot.log");
                     if (c.result == "OPEN" && c.isOpen == false) {
                         bool entryStatus = placeFuturesOrder(API_Key, API_Secret, "OR_" + to_string(c.index), symbol, "MARKET", c.type == "Long" ? "BUY" : "SELL", c.quantity, c.type == "Long" ? "LONG" : "SHORT");
                         if (entryStatus) {
                             binance::setTPOrSL(API_Key, API_Secret, "TP_" + to_string(c.index), symbol, "TAKE_PROFIT_MARKET", c.type == "Long" ? "SELL" : "BUY", c.quantity, c.TPPrice, c.type == "Long" ? "LONG" : "SHORT");
                             binance::setTPOrSL(API_Key, API_Secret, "SL_" + to_string(c.index), symbol, "STOP_MARKET", c.type == "Long" ? "SELL" : "BUY", c.quantity, c.SLPrice, c.type == "Long" ? "LONG" : "SHORT");
                         }
-                        writeLogFile("Opening New Entry", "./data/tradingBot.log");
+                        log.write("Opening New Entry", "./data/tradingBot.log");
 
                         // Change Is Open
                         for (auto& p : positions) {
                             if (p.index == c.index) {
-                                writeLogFile("Position settet to open", "./data/tradingBot.log");
+                                log.write("Position settet to open", "./data/tradingBot.log");
                                 if (!entryStatus) {
                                     p.result = "FAIL";
                                     p.isOpen = false;
-                                    writeLogFile("Warning(placeFuturesOrder): Position failed.", "./data/tradingBot.log");
+                                    log.write("Warning(placeFuturesOrder): Position failed.", "./data/tradingBot.log");
                                 }
                                 p.isOpen = true;
-                                writeLogFile("Opening new Entry", "./data/tradingBot.log");
+                                log.write("Opening new Entry", "./data/tradingBot.log");
                             }
                         }
                     }
@@ -460,7 +460,7 @@ int main() {
                 }
 
                 if ((p.result == "TP" || p.result == "SL") && p.isOpen == true) {
-                    writeLogFile("Cancelling Order", "./data/tradingBot.log");
+                    log.write("Cancelling Order", "./data/tradingBot.log");
                     cancelOrder(API_Key, API_Secret, "TP_" + to_string(p.index), symbol);
                     cancelOrder(API_Key, API_Secret, "SL_" + to_string(p.index), symbol);
 
