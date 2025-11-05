@@ -9,7 +9,7 @@
 #include "order/platform/Binance/binance.hpp"
 
 namespace order {
-    class orderWatchdog : Watchdog {
+    class OrderWatchdog : Watchdog {
         private:
             const std::string& API_Key;
             const std::string& API_Secret;
@@ -18,9 +18,10 @@ namespace order {
             const std::vector<Candle>& chartData;
 
         public:
-            orderWatchdog(std::vector<Entry>& orderData, const std::vector<Candle>& chartData, const std::string& API_Key, const std::string& API_Secret) : orders(orderData), chartData(chartData), API_Key(API_Key), API_Secret(API_Secret) {
+            OrderWatchdog(std::vector<Entry>& orderData, const std::vector<Candle>& chartData, const std::string& API_Key, const std::string& API_Secret) : orders(orderData), chartData(chartData), API_Key(API_Key), API_Secret(API_Secret) {
 
             }
+
 
             void check() override{
                 for (auto& order : orders) {
