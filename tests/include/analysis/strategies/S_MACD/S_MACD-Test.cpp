@@ -14,15 +14,15 @@
 using namespace std;
 
 
-ExtraLog OrderLog("./data/QTrade.log");
-ExtraLog NetworkLog("./data/QTrade.log");
-ExtraLog BinanceLog("./data/QTrade.log");
-ExtraLog StrategyLog("./data/QTrade.log");
-ExtraLog ExtraHppLog("./data/QTrade.log");
+ExtraLog OrderLog("./data/QTrade.log", {"immediately"});
+ExtraLog NetworkLog("./data/QTrade.log", {"immediately"});
+ExtraLog BinanceLog("./data/QTrade.log", {"immediately"});
+ExtraLog StrategyLog("./data/QTrade.log", {"immediately"});
+ExtraLog ExtraHppLog("./data/QTrade.log", {"immediately"});
 
 
 int main() {
-    ExtraLog log("./data/QTrade.log");
+    ExtraLog log("./data/QTrade.log", {"immediately"});
     log.write({"INFO", "main", "S_MACD-Test was started."});
     string answer;
 
