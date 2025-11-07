@@ -22,7 +22,7 @@ public:
 
 
         Settings() = default;
-        Settings(const std::string& writeFileCall) : writeFile(writeFileCall) {}
+        Settings(const Settings& settingsCall) : writeFile(settingsCall.writeFile) {}
     };
 
     struct LogData {
@@ -39,7 +39,7 @@ protected:
     std::ofstream logFile;
 
 public:
-    ExtraLog(const std::string& defaultLogFilePath, const Settings& defaultSettingsData) : defaultLogFile(defaultLogFilePath), logFile(defaultLogFile, std::ios_base::app), defaultSettings(defaultSettingsData.writeFile) {
+    ExtraLog(const std::string& defaultLogFilePath, const Settings& defaultSettingsData) : defaultLogFile(defaultLogFilePath), logFile(defaultLogFile, std::ios_base::app), defaultSettings(defaultSettingsData) {
         if (!logFile.is_open()) {
             throw std::invalid_argument("WARNING  ExtraLog: The Log file cannot be opened | File Path: " + defaultLogFile + ".");
         }
@@ -54,7 +54,7 @@ public:
     }
 
 
-    virtual bool write(const LogData& data, const std::string& filePath = "", const Settings& settings = {""}) {  // If filePath is empty wire the logFile
+    virtual bool write(const LogData& data, const std::string& filePath = "", const Settings& settings = Settings()) {  // If filePath is empty wire the logFile
         const time_t currentTime = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
 
 
