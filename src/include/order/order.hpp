@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <vector>
 #include <string>
 #include <cmath>
@@ -15,7 +16,7 @@ namespace order {
     struct Entry {
         enum Direction {Long, Short};
         enum OrderType {Market, Limit, StopMarket, StopLimit, TrailingStop, OCO, AlgoOrder};
-        enum Result {Open, Wait, Close, TP, SL, Fail, ExitFail};
+        enum Result {Wait, Open, TP, SL, Close, Fail, ExitFail};
 
 
         size_t index = 0;
@@ -413,9 +414,11 @@ namespace order {
         std::string statusData;
         double newBalance = balance;
         float totalRR = 0.0f;
+        size_t totalWAIT = 0;
         size_t totalOPEN = 0;
         size_t totalTP = 0;
         size_t totalSL = 0;
+        size_t totalCLOSE = 0;
         size_t totalFail = 0;
 
 
@@ -447,11 +450,11 @@ namespace order {
                 }
                 statusData += "  ";
                 switch (c.status) {
-                    case Entry::Result::Open: statusData += "Open"; break;
                     case Entry::Result::Wait: statusData += "Wait"; break;
                     case Entry::Result::Close: statusData += "Close"; break;
                     case Entry::Result::TP: statusData += "TP"; break;
                     case Entry::Result::SL: statusData += "SL"; break;
+                    case Entry::Result::Open: statusData += "Open"; break;
                     case Entry::Result::Fail: statusData += "Fail"; break;
                     case Entry::Result::ExitFail: statusData += "ExitFail"; break;
 
@@ -600,27 +603,42 @@ namespace order {
             statusData += '\n';
         }
 
-
         for (const auto& c : positions) {
             double profit = (newBalance * c.riskReward) / 100;
             double loss = (newBalance * c.riskPercentage) / 100;
 
+            switch (c.status) {
+                case Entry::Result::Wait:
+                    totalWAIT++;
+                    break;
 
-            if (c.status == Entry::Result::Open) {
-                totalOPEN++;
-
-            } else if (c.status == Entry::Result::TP) {
-                newBalance += profit;
-                totalRR += c.riskReward;
-                totalTP++;
+                case Entry::Result::Open:
+                    totalOPEN++;
+                    break;
                 
-            } else if (c.status == Entry::Result::SL) {
-                newBalance -= loss;
-                totalRR -= c.riskPercentage;
-                totalSL++;
+                case Entry::Result::TP:
+                    newBalance += profit;
+                    totalRR += c.riskReward;
+                    totalTP++;
+                    break;
 
-            } else if (c.status == Entry::Result::Fail || c.status == Entry::Result::ExitFail) {
-                totalFail++;
+                case Entry::Result::SL:
+                    newBalance -= loss;
+                    totalRR -= c.riskPercentage;
+                    totalSL++;
+                    break;
+
+                case Entry::Result::Close:
+                    totalCLOSE++;
+                    break;
+
+                case Entry::Result::Fail:
+                    totalFail++;
+                    break;
+                
+                case Entry::Result::ExitFail:
+                    totalFail++;
+                    break;
             }
         }
 
@@ -630,9 +648,11 @@ namespace order {
         statusData += "Before Balance: " + std::to_string(balance) + '\n';
         statusData += "Total Entry: " + std::to_string(positions.size()) + '\n';
         statusData += "Total RR: " + std::to_string(totalRR) + '\n';
+        statusData += "WAIT: " + std::to_string(totalWAIT) + '\n';
         statusData += "OPEN: " + std::to_string(totalOPEN) + '\n';
         statusData += "TP: " + std::to_string(totalTP) + '\n';
         statusData += "SL: " + std::to_string(totalSL) + '\n';
+        statusData += "EARLY CLOSE: " + std::to_string(totalCLOSE) + '\n';
         statusData += "Order Fail: " + std::to_string(totalFail) + '\n';
         statusData += "Winrate: %" + std::to_string((static_cast<float>(totalTP) * 100.0f) / positions.size()) + '\n';
         statusData += '\n';

@@ -253,14 +253,13 @@ int main() {
                         // Change Is Open
                         for (auto& p : positions) {
                             if (p.index == c.index) {
-                                if (!placeOrderResponse.success) {
+                                if (placeOrderResponse.success) {
+                                    p.status = order::Entry::Result::Open;
+                                    log.write({"INFO", "main", "Opening a new Position | Index: " + to_string(p.index)});
+                                } else {
                                     p.status = order::Entry::Result::Fail;
                                     log.write({"WARNING", "main", "Failed to open Position | Index: " + to_string(p.index)});
                                 }
-
-
-                                p.status = order::Entry::Result::Open;
-                                log.write({"INFO", "main", "Opening a new Position | Index: " + to_string(p.index)});
                             }
                         }
                     }
@@ -272,7 +271,7 @@ int main() {
 
             for (auto& c : positions) {
                 if ((c.status == order::Entry::Result::TP || c.status == order::Entry::Result::SL)) {
-                    log.write({"INFO", "main", "Getting out of Position | Index: " + to_string(c.index)});
+                    //log.write({"INFO", "main", "Getting out of Position | Index: " + to_string(c.index)});
                     //const WebResponse cancelResponse = binance::spot::cancelOrder();
                 }
             }

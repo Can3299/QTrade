@@ -19,10 +19,6 @@ class ExtraLog {
 public:
     struct Settings {
         std::string writeFile = "immediately";  // immediately: When the function is called | bufferFull: When the function fills the file buffer | <time>: Custom Time(10s/1h) | 
-
-
-        Settings() = default;
-        Settings(const Settings& settingsCall) : writeFile(settingsCall.writeFile) {}
     };
 
     struct LogData {
@@ -44,7 +40,7 @@ public:
             throw std::invalid_argument("WARNING  ExtraLog: The Log file cannot be opened | File Path: " + defaultLogFile + ".");
         }
 
-        if (defaultSettings.writeFile != "immediately" && defaultSettings.writeFile == "bufferFull") {
+        if (defaultSettings.writeFile != "immediately" && defaultSettings.writeFile != "bufferFull") {
             #ifdef EXTRALOG_INCLUDE_EXTRA
                 if (timeToSec(defaultSettings.writeFile) == 0) {
                     throw std::invalid_argument("WARNING  ExtraLog: Settings.writeFile does not have a suitable value | Value: " + defaultSettings.writeFile + ".");
@@ -54,7 +50,7 @@ public:
     }
 
 
-    virtual bool write(const LogData& data, const std::string& filePath = "", const Settings& settings = Settings()) {  // If filePath is empty wire the logFile
+    virtual bool write(const LogData& data, const std::string& filePath = "", const Settings settings = {}) {  // If filePath is empty wire the logFile
         const time_t currentTime = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
 
 
