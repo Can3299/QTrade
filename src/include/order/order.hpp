@@ -653,7 +653,7 @@ namespace order {
         statusData += "TP: " + std::to_string(totalTP) + '\n';
         statusData += "SL: " + std::to_string(totalSL) + '\n';
         statusData += "EARLY CLOSE: " + std::to_string(totalCLOSE) + '\n';
-        statusData += "Order Fail: " + std::to_string(totalFail) + '\n';
+        statusData += "FAIL: " + std::to_string(totalFail) + '\n';
         statusData += "Winrate: %" + std::to_string((static_cast<float>(totalTP) * 100.0f) / positions.size()) + '\n';
         statusData += '\n';
         statusData += "Check Count: " + std::to_string(checkCount) + '\n';
