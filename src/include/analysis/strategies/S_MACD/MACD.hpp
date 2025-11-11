@@ -229,6 +229,7 @@ namespace sMACD {
                 // Analyze Chart
                 {
                     analyzeChart(chartData, {true, true, false, true});
+
                     std::vector<double> candleCloses;
                     for (const auto& c : chartData) {
                         candleCloses.push_back(c.close);
@@ -285,6 +286,7 @@ namespace sMACD {
                 // Analyze Chart
                 {
                     analyzeChart(backtestData, {true, true, false, true});
+
                     std::vector<double> candleCloses;
                     for (const auto& c : backtestData) {
                         candleCloses.push_back(c.close);

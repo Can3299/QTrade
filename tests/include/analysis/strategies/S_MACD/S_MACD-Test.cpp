@@ -39,7 +39,7 @@ int main() {
     string exchange = "BTC/USDC";
     string timeframe = "1m";
     string backtestTime = "1D";
-    string getMethod = "get";
+    string getMethod = "get";  // get / websocket / getUnlimited
     double startBalance = 100.0;
     double startMargin = startBalance;
 
@@ -175,6 +175,7 @@ int main() {
 
         //binance::spot::setOrderSettings();
 
+        entryProtectionRules_order.balance = binance::spot::getBalance(API_Key, API_Secret, quoteCurrency);
         entryProtectionRules_order.quantityStepSize = binance::spot::getQuantityStepSize(exchange);
 
         int oldPositionsSize = positions.size();
@@ -190,7 +191,6 @@ int main() {
         }
 
         while (true) {
-            entryProtectionRules_order.balance = binance::spot::getBalance(API_Key, API_Secret, quoteCurrency);
             entryProtectionRules_order.margin = binance::spot::getMargin(API_Key, API_Secret, quoteCurrency, binance::MarginKind::Available);
 
             if (getMethod == "get") {
@@ -213,12 +213,14 @@ int main() {
             }
             chartData.pop_back();  // Remove the last Candle because the last Candle is open
 
+
             clearScreen();
 
 
             // Analyze Chart
             {
                 analyzeChart(chartData, {true, true, false, true});
+
                 std::vector<double> candleCloses;
                 for (const auto& c : chartData) {
                     candleCloses.push_back(c.close);
@@ -241,25 +243,23 @@ int main() {
                 }
 
 
-                if (!newPositions.empty()) {
-                    for (const auto& c : newPositions) {
-                        const WebResponse placeOrderResponse = binance::spot::placeOrder(API_Key, API_Secret, "OR_" + to_string(c.index), exchange, ((c.direction == order::Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), binance::OrderType::Market, c.quantity);
+                for (const auto& c : newPositions) {
+                    const WebResponse placeOrderResponse = binance::spot::placeOrder(API_Key, API_Secret, "OR_" + to_string(c.index), exchange, ((c.direction == order::Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), binance::OrderType::Market, c.quantity);
 
-                        if (placeOrderResponse.success) {
-                            const WebResponse setTPOrSLResponse = binance::spot::setTPOrSL(API_Key, API_Secret, "TP-SL_" + to_string(c.index), exchange, ((c.direction == order::Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), c.quantity, c.TPPrice, c.SLPrice, binance::TimeInForce::GTC);
-                        }
+                    if (placeOrderResponse.success) {
+                        const WebResponse setTPOrSLResponse = binance::spot::setTPOrSL(API_Key, API_Secret, "TP-SL_" + to_string(c.index), exchange, ((c.direction == order::Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), c.quantity, c.TPPrice, c.SLPrice, binance::TimeInForce::GTC);
+                    }
 
 
-                        // Change Is Open
-                        for (auto& p : positions) {
-                            if (p.index == c.index) {
-                                if (placeOrderResponse.success) {
-                                    p.status = order::Entry::Result::Open;
-                                    log.write({"INFO", "main", "Opening a new Position | Index: " + to_string(p.index)});
-                                } else {
-                                    p.status = order::Entry::Result::Fail;
-                                    log.write({"WARNING", "main", "Failed to open Position | Index: " + to_string(p.index)});
-                                }
+                    // Change Is Open
+                    for (auto& x : positions) {
+                        if (x.index == c.index) {
+                            if (placeOrderResponse.success) {
+                                x.status = order::Entry::Result::Open;
+                                log.write({"INFO", "main", "Opening a new Position | Index: " + to_string(x.index)});
+                            } else {
+                                x.status = order::Entry::Result::Fail;
+                                log.write({"WARNING", "main", "Failed to open Position | Index: " + to_string(x.index)});
                             }
                         }
                     }
@@ -292,7 +292,7 @@ int main() {
 
             checkCount++;
             std::cout << order::returnStatus(positions, exchange, timeframe, entryProtectionRules_order.balance, checkCount, networkErrorCount, 0, true);
-            std::this_thread::sleep_for(std::chrono::seconds(timeToSec("30s")));
+            std::this_thread::sleep_for(std::chrono::seconds(timeToSec(timeframe) / 2));
         }
 
 

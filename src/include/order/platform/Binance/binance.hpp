@@ -171,7 +171,7 @@ namespace binance {
             // Check Response
             response = checkResponse(response);
             if (!response.success) {
-                BinanceLog.write({"WARNING", "BINANCE getOpenOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                BinanceLog.write({"WARNING", "BINANCE getQuantityStepSize", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
             if (response.success) {

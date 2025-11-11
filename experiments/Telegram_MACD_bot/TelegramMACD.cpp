@@ -14,7 +14,11 @@
 using namespace std;
 
 
-string GlobalLogFile = "./data/QTrade.log";
+ExtraLog OrderLog("./data/QTrade.log", {"immediately"});
+ExtraLog NetworkLog("./data/QTrade.log", {"immediately"});
+ExtraLog StrategyLog("./data/QTrade.log", {"immediately"});
+ExtraLog ExtraHppLog("./data/QTrade.log", {"immediately"});
+
 namespace comm {
     string GlobalAPIUrlWithToken = "https://api.telegram.org/bot";
 }
@@ -45,6 +49,7 @@ void featureTestMACD(const std::string& exchange, const std::string& timeframe, 
         // Analyze Chart
         {
             analyzeChart(chartData, {true, true, false, true});
+
             std::vector<double> candleCloses;
             for (const auto& c : chartData) {
                 candleCloses.push_back(c.close);
@@ -122,7 +127,7 @@ int main(int argc, char* argv[]) {
     string exchange = "BTC/USDC";
     string timeframe = "1m";
     string backtestTime = "1D";
-    string getMethod = "get";
+    string getMethod = "get";  // get / websocket / getUnlimited
     double startBalance = 100.0;
     double startMargin = startBalance;
 
@@ -251,6 +256,6 @@ int main(int argc, char* argv[]) {
 
         checkCount++;
         cout << "Checked / PositionSize: " << positions.size() << " / OldSize: " << oldPositionsSize << endl;
-        this_thread::sleep_for(chrono::seconds(10));
+        this_thread::sleep_for(chrono::seconds(timeToSec(timeframe) / 2));
     }
 }

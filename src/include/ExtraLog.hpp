@@ -18,7 +18,7 @@
 class ExtraLog {
 public:
     struct Settings {
-        std::string writeFile = "immediately";  // immediately: When the function is called | bufferFull: When the function fills the file buffer | <time>: Custom Time(10s/1h) | 
+        std::string writeFile = "immediately";  // immediately: When the function is called | bufferFull: When the function fills the file buffer | <time>: Custom Time(10s/1h)
     };
 
     struct LogData {
@@ -30,14 +30,14 @@ public:
 private:
 
 protected:
-    std::string defaultLogFile;  // "./app.log"
+    std::string logFilePath;  // "./app.log"
     Settings defaultSettings;
     std::ofstream logFile;
 
 public:
-    ExtraLog(const std::string& defaultLogFilePath, const Settings& defaultSettingsData) : defaultLogFile(defaultLogFilePath), logFile(defaultLogFile, std::ios_base::app), defaultSettings(defaultSettingsData) {
+    ExtraLog(const std::string& defaultLogFilePath, const Settings& defaultSettingsData) : logFilePath(defaultLogFilePath), logFile(logFilePath, std::ios_base::app), defaultSettings(defaultSettingsData) {
         if (!logFile.is_open()) {
-            throw std::invalid_argument("WARNING  ExtraLog: The Log file cannot be opened | File Path: " + defaultLogFile + ".");
+            throw std::invalid_argument("WARNING  ExtraLog: The Log file cannot be opened | File Path: " + logFilePath + ".");
         }
 
         if (defaultSettings.writeFile != "immediately" && defaultSettings.writeFile != "bufferFull") {
@@ -50,11 +50,11 @@ public:
     }
 
 
-    virtual bool write(const LogData& data, const std::string& filePath = "", const Settings settings = {}) {  // If filePath is empty wire the logFile
+    virtual bool write(const LogData& data, const std::string& filePath = "", const Settings settings = {""}) {  // If filePath is empty wire the logFile
         const time_t currentTime = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
 
 
-        if (!filePath.empty() && filePath != defaultLogFile) {
+        if (!filePath.empty() && filePath != logFilePath) {
             std::ofstream customLogFile(filePath, std::ios_base::app);
 
             if (!customLogFile.is_open()) {
@@ -74,17 +74,19 @@ public:
         }
 
 
-        // Write to a real file
-        if (settings.writeFile.empty()) {  // Default
-            Settings defaultValues;
-            if (defaultValues.writeFile == "immediately") {
-                logFile.flush();
-
-            } else if (defaultValues.writeFile == "bufferFull") {
-                // Do Nothing
-
-            }
+        // Settings
+        Settings availableSettings;
+        if (settings.writeFile.empty()) {
+            availableSettings = defaultSettings;
+        } else {
+            availableSettings = settings;
         }
+
+
+        if (availableSettings.writeFile == "immediately") {
+            logFile.flush();
+        }
+
 
 
         return true;

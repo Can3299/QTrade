@@ -10,6 +10,16 @@
 
 namespace order {
     class OrderWatchdog : Watchdog {
+        public:
+            struct Settings {
+                enum RealOrderIdSuffix {OrderIndex, OrderQuantity, OrderEntryPrice, OrderTPPrice, OrderSLPrice, SignalReason, OrderEntryNotes};
+
+                std::string openOrderIdPrefix = "OR_";
+                std::string tpOrderIdPrefix = "TP_";
+                std::string slOrderIdPrefix = "SL_";
+                RealOrderIdSuffix orderIdSuffix = RealOrderIdSuffix::OrderIndex;
+            };
+
         private:
             const std::string& API_Key;
             const std::string& API_Secret;
@@ -24,23 +34,27 @@ namespace order {
 
 
             void check() override{
+                // Get Real Orders
+                WebResponse openOrders = binance::spot::getOpenOrder(API_Key, API_Secret, "");
+
+                
                 for (auto& order : orders) {
-                    // If the order cannot be opened
-                    if (order.status != Entry::Result::Wait) {
-                        
-                        returnResponses.push_back(binance::spot::placeOrder(API_Key, API_Secret, "Watchdog_OR_" + std::to_string(order.index), order.exchange, ((order.direction == Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), binance::OrderType::Market, order.quantity));
-                    }
+                    switch (order.status) {
+                        case Entry::Result::Wait:
+                            // Pass
+                            break;
 
+                        case Entry::Result::Open:
 
-                    // If the order cannot be closed
-                    if (order.status != Entry::Result::Open) {
-                        if (order.status == Entry::Result::TP || order.status == Entry::Result::SL) {
+                        case Entry::Result::TP:
+                        case Entry::Result::SL:
+                        case Entry::Result::Close:
+                        case Entry::Result::Fail:
+                            returnResponses.push_back(binance::spot::placeOrder(API_Key, API_Secret, "Watchdog_OR_" + std::to_string(order.index), order.exchange, ((order.direction == Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), binance::OrderType::Market, order.quantity));
+                            break;
 
-                        } else if (order.status == Entry::Result::Fail) {
-
-                        } else if (order.status == Entry::Result::ExitFail) {
-                            
-                        }
+                        case Entry::Result::ExitFail:
+                            break;
                     }
                 }
             }

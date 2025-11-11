@@ -8,10 +8,13 @@
 using namespace std;
 
 
-string GlobalLogFile = "./data/QTrade.log";
+ExtraLog NetworkLog("./data/QTrade.log", {"immediately"});
+ExtraLog BinanceLog("./data/QTrade.log", {"immediately"});
+ExtraLog ExtraHppLog("./data/QTrade.log", {"immediately"});
 
 
 int main() {
+    ExtraLog log("./data/QTrade.log", {"immediately"});
     log.write({"INFO", "main", "Program started"});
     string market;
     string function;

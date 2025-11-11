@@ -12,7 +12,7 @@ extern ExtraLog ExtraHppLog;
 
     int64_t timeToSec(const std::string time) {
         if (time.empty()) {
-            ExtraHppLog.write({"WARNING", "EXTRA timeToSec", "Input Time is empty"});
+            ExtraHppLog.write({"WARNING", "EXTRA timeToSec", "Input \"time\" is empty"});
             return 0;
         }
 
@@ -35,5 +35,13 @@ extern ExtraLog ExtraHppLog;
             case 'Y': return value * 365 * 24 * 60 * 60;  // Year
             default:  return 0;
         }
+    }
+
+    std::string secToTime(const int64_t sec) {
+        if (sec <= 0) {
+            ExtraHppLog.write({"WARNING", "EXTRA secToTime", "Input \"sec\" is empty"});
+            return std::to_string(sec) + "s";
+        }
+
     }
 #endif

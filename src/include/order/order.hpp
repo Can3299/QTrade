@@ -20,9 +20,9 @@ namespace order {
 
 
         size_t index = 0;
-        //string orderIndex = "OR_" + index;  // Virtual
-        //string tpIndex = "TP_" + index;  // Virtual
-        //string slIndex = "SL_" + index;  // Virtual
+        //string openOrderID = "OR_" + index;  // Virtual
+        //string tpOrderID = "TP_" + index;  // Virtual
+        //string slOrderID = "SL_" + index;  // Virtual
         std::string exchange;
         Direction direction;
         OrderType orderType;

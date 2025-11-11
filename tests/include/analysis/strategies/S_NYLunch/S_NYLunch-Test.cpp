@@ -30,7 +30,7 @@ int main() {
     string exchange = "BTC/USDC";
     string timeframe = "5m";
     string backtestTime = "10D";
-    string getMethod = "get";
+    string getMethod = "get";  // get / websocket / getUnlimited
     double startBalance = 100.0;
 
     string baseCurrency = exchange.substr(0, exchange.find("/"));  // Return character before "/" in "exchange"
