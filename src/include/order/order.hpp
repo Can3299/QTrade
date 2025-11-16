@@ -431,7 +431,7 @@ namespace order {
         statusData += '\n';
 
         if (returnEntryInfo > -1) {
-            statusData += "<entry-Index>) <profit> <openTime> <type>  <status> <signal-reason> <quantity> <entryPrice> <tpPrice> <slPrice>  <riskReward> <riskPercentage>\n";
+            statusData += "<entry-Index>) <profit> <openTime> <type>  <status> <signalReason> <quantity> <entryPrice> <tpPrice> <slPrice>  <riskReward> <riskPercentage>\n";
             for (size_t i = 0; i < positions.size(); i++) {
                 const auto& c = positions[i];
 
