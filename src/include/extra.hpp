@@ -7,6 +7,7 @@ extern ExtraLog ExtraHppLog;
 
 #ifdef EXTRA_USE_TIME
     #include <string>
+    #include <vector>
     #include <cstdint>
 
 
@@ -38,10 +39,51 @@ extern ExtraLog ExtraHppLog;
     }
 
     std::string secToTime(const int64_t sec) {
-        if (sec <= 0) {
-            ExtraHppLog.write({"WARNING", "EXTRA secToTime", "Input \"sec\" is empty"});
-            return std::to_string(sec) + "s";
+        if (sec == 0) {
+            ExtraHppLog.write({"INFO", "EXTRA secToTime", "Input seconds is zero"});
+            return "0s";
         }
 
+        bool negative = sec < 0;
+        uint64_t s = negative ? -sec : sec;
+
+        struct Unit { char symbol; uint64_t secs; };
+        const Unit units[] = {
+            {'Y', 365ULL * 24ULL * 60ULL * 60ULL},
+            {'M', 30ULL  * 24ULL * 60ULL * 60ULL},
+            {'D', 24ULL  * 60ULL * 60ULL},
+            {'h', 60ULL  * 60ULL},
+            {'m', 60ULL},
+            {'s', 1ULL}
+        };
+
+
+        std::vector<std::string> parts;
+        for (const auto& u : units) {
+            if (s >= u.secs) {
+                uint64_t count = s / u.secs;
+                s %= u.secs;
+
+                parts.push_back(std::to_string(count) + u.symbol);
+            }
+        }
+
+
+        if (parts.empty())  {
+            return "0s";
+        }
+
+
+        std::string result;
+        if (negative) {
+            result.push_back('-');
+        }
+
+        for (size_t i = 0; i < parts.size(); ++i) {
+            result += parts[i];
+            if (i + 1 < parts.size()) result += " ";
+        }
+
+        return result;
     }
 #endif

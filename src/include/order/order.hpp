@@ -1,10 +1,15 @@
 #pragma once
 #include <cstddef>
+#include <cstdint>
+#include <openssl/ct.h>
 #include <vector>
 #include <string>
 #include <cmath>
 #include <cstdlib>
 
+#define EXTRA_USE_TIME
+
+#include "extra.hpp"
 #include "variable.h"
 #include "ExtraLog.hpp"
 
@@ -34,6 +39,10 @@ namespace order {
         double SLPrice;
         float riskReward = 2.0f;
         float riskPercentage = 1.0f;
+        double profitLoss = 0.0;
+
+        int64_t openTimestamp = 0;
+        int64_t closeTimestamp = 0;
 
         Candle enteredCandle;
         Candle analizedCandle;
@@ -373,19 +382,30 @@ namespace order {
         for (auto& c : positions) {
             if (c.status == Entry::Result::Open) {
                 for (size_t i = c.enteredCandle.index; i < chartData.size(); i++) {
-                    bool isTP = ((c.direction == Entry::Direction::Long) ? chartData[i].high >= c.TPPrice : chartData[i].low <= c.TPPrice);
-                    bool isSL = ((c.direction == Entry::Direction::Long) ? chartData[i].low <= c.SLPrice : chartData[i].high >= c.SLPrice);
+                    const auto& x = chartData[i];
+
+
+                    c.profitLoss = ((c.direction == Entry::Direction::Long) ? (x.close - c.entryPrice) * c.quantity : (c.entryPrice - x.close) * c.quantity);
+
+
+                    bool isTP = ((c.direction == Entry::Direction::Long) ? x.high >= c.TPPrice : x.low <= c.TPPrice);
+                    bool isSL = ((c.direction == Entry::Direction::Long) ? x.low <= c.SLPrice : x.high >= c.SLPrice);
                     
                     if (isTP && isSL) {
                         c.status =  Entry::Result::ExitFail;
+                        c.closeTimestamp = x.close_time;
                         closedEntry = true;
 
                     } else if (isTP) {
                         c.status = Entry::Result::TP;
+                        c.closeTimestamp = x.close_time;
+                        c.profitLoss = ((c.direction == Entry::Direction::Long) ? (c.TPPrice - c.entryPrice) * c.quantity : (c.entryPrice - c.TPPrice) * c.quantity);
                         closedEntry = true;
 
                     } else if (isSL) {
                         c.status = Entry::Result::SL;
+                        c.closeTimestamp = x.close_time;
+                        c.profitLoss = ((c.direction == Entry::Direction::Long) ? (c.SLPrice - c.entryPrice) * c.quantity : (c.entryPrice - c.SLPrice) * c.quantity);
                         closedEntry = true;
 
                     } else {
@@ -431,7 +451,7 @@ namespace order {
         statusData += '\n';
 
         if (returnEntryInfo > -1) {
-            statusData += "<entry-Index>) <profit> <openTime> <type>  <status> <signalReason> <quantity> <entryPrice> <tpPrice> <slPrice>  <riskReward> <riskPercentage>\n";
+            statusData += "<entry-Index>) <profit>  <openTime> <closeTime>  <exchange> <type>  <status> <signalReason> <quantity> <entryPrice> <tpPrice> <slPrice>  <riskReward> <riskPercentage>\n";
             for (size_t i = 0; i < positions.size(); i++) {
                 const auto& c = positions[i];
 
@@ -442,7 +462,10 @@ namespace order {
 
 
                 statusData += std::to_string(c.index) + ") ";
-                statusData += std::to_string(c.enteredCandle.open_time) + " ";
+                statusData += std::to_string(c.profitLoss) + "  ";
+                statusData += std::to_string(c.openTimestamp) + " ";
+                statusData += std::to_string(c.closeTimestamp) + "  ";
+                statusData += positions[i].exchange + " ";
                 switch (c.direction) {
                     case Entry::Long: statusData += "Long"; break;
                     case Entry::Short: statusData += "Short"; break;
@@ -468,29 +491,35 @@ namespace order {
         if (returnStatistics) {
             double statisticBalance = balance;
 
+            // Total Values
             double totalQuantity = 0.0;
             double totalProfit = 0.0;
             double totalLoss = 0.0;
 
-            // One-Time Values
+            // One-Time max/min Values
             double maxQuantity = 0.0;
-            double maxProfit = 0.0;
-            double maxLoss = 0.0;
             double minQuantity = 0.0;
+            double maxProfit = 0.0;
             double minProfit = 0.0;
+            double maxLoss = 0.0;
             double minLoss = 0.0;
 
+            // Average Values
+            std::string averageEntryOpenTime = "";
+            std::string averageTimeBetweenEntrys = "";
             double averageQuantity = 0.0;
             double averageProfit = 0.0;
             double averageLoss = 0.0;
             double averageRiskReward = 0.0;
             double averageRiskPercentage = 0.0;
 
+            // Maximum Values
             float maximumProfit = 0.0f;
             double maximumProfitPrice = statisticBalance;
             float maximumDrawdown = 0.0f;
             double maximumDrawdownPrice = statisticBalance;
 
+            // Assign the first data for "One-Time max/min Values"
             for (const auto& c : positions) {
                 maxQuantity = minQuantity = c.quantity;
 
@@ -502,56 +531,52 @@ namespace order {
             }
 
 
-            double tempTotalRiskReward = 0;
-            double tempTotalRiskPercentage = 0;
+            int64_t tempTotalEntryOpenTime = 0.0L;
+            double tempTotalRiskReward = 0.0;
+            double tempTotalRiskPercentage = 0.0;
             for (const auto& c : positions) {
-                double profit = (statisticBalance * c.riskReward) / 100.0;
-                double loss = -(statisticBalance * c.riskPercentage) / 100.0;
-
-
                 // Total Values
                 totalQuantity += c.quantity;
-                if (c.status == Entry::Result::TP) {
-                    statisticBalance += profit;
-                    totalProfit += profit;
-                    
-                } else if (c.status == Entry::Result::SL) {
-                    statisticBalance += loss;
-                    totalLoss += loss;
-
+                if (c.profitLoss > 0) {
+                    totalProfit += c.profitLoss;
+                } else if (c.profitLoss < 0) {
+                    totalLoss += c.profitLoss;
                 }
 
 
-                // "max" Values
+                // One-Time max/min Values
                 if (c.quantity > maxQuantity) {
                     maxQuantity = c.quantity;
 
-                }
-
-                if (profit > maxProfit) {
-                    maxProfit = profit;
-
-                } else if (loss < maxLoss) {
-                    maxLoss = loss;
-
-                }
-
-                // "min" Values
-                if (minQuantity > c.quantity) {
+                } else if (minQuantity > c.quantity) {
                     minQuantity = c.quantity;
 
                 }
 
-                if (minProfit > profit) {
-                    minProfit = profit;
+                if (c.profitLoss > maxProfit) {
+                    maxProfit = c.profitLoss;
 
-                } else if (minLoss < loss) {
-                    minLoss = loss;
+                } else if (c.profitLoss < maxLoss) {
+                    maxLoss = c.profitLoss;
 
                 }
 
 
-                // "maximum" Values
+                if (minProfit > c.profitLoss) {
+                    minProfit = c.profitLoss;
+
+                } else if (minLoss < c.profitLoss) {
+                    minLoss = c.profitLoss;
+
+                }
+
+
+                // Average Values Temp
+                tempTotalEntryOpenTime += ((c.closeTimestamp != 0) ? c.closeTimestamp - c.openTimestamp : 0);
+                tempTotalRiskReward += c.riskReward;
+                tempTotalRiskPercentage += c.riskPercentage;
+
+                // Maximum Values
                 if (statisticBalance > maximumProfitPrice) {
                     maximumProfitPrice = statisticBalance;
                     maximumProfit = ((maximumProfitPrice * 100.0f) / balance) - 100.0f;
@@ -561,14 +586,26 @@ namespace order {
                     maximumDrawdown = ((maximumDrawdownPrice * 100.0f) / balance) - 100.0f;
 
                 }
-
-
-                // Temp
-                tempTotalRiskReward += c.riskReward;
-                tempTotalRiskPercentage += c.riskPercentage;
             }
 
-            if (positions.size() != 0) {
+            // Average Values
+            if (positions.size() > 0) {
+                int64_t tempTotalTimeBetweenEntrys = 0;
+                int tempValidDifferences = 0;
+                if (positions.size() > 1) {
+                    for (size_t i = 1; i < positions.size(); i++) {
+                        const auto& prev = positions[i - 1];
+                        const auto& curr = positions[i];
+
+                        if (prev.closeTimestamp != 0 && curr.closeTimestamp != 0) {
+                            tempTotalTimeBetweenEntrys += curr.closeTimestamp - prev.closeTimestamp;
+                            tempValidDifferences++;
+                        }
+                    }
+                }
+
+                averageEntryOpenTime =  secToTime((tempTotalEntryOpenTime / positions.size()) / 1000);  // Millisecond -> Second -> Time
+                averageTimeBetweenEntrys = secToTime(((tempTotalTimeBetweenEntrys > 0) ? (tempTotalTimeBetweenEntrys / tempValidDifferences) / 1000 : 0));  // Millisecond -> Second/0 -> Time
                 averageQuantity = totalQuantity / positions.size();
                 averageProfit = totalProfit / positions.size();
                 averageLoss = totalLoss / positions.size();
@@ -590,6 +627,8 @@ namespace order {
             statusData += "One-Time Min Profit: " + std::to_string(minProfit) + '\n';
             statusData += "One-Time Min Loss: " + std::to_string(minLoss) + '\n';
             statusData += '\n';
+            statusData += "Average Entry Open Time: " + averageEntryOpenTime + '\n';
+            statusData += "Average Time Between Entrys: " + averageTimeBetweenEntrys + '\n';
             statusData += "Average Quantity: " + std::to_string(averageQuantity) + '\n';
             statusData += "Average Profit: " + std::to_string(averageProfit) + '\n';
             statusData += "Average Loss: " + std::to_string(averageLoss) + '\n';
@@ -604,8 +643,7 @@ namespace order {
         }
 
         for (const auto& c : positions) {
-            double profit = (newBalance * c.riskReward) / 100;
-            double loss = (newBalance * c.riskPercentage) / 100;
+            newBalance += c.profitLoss;
 
             switch (c.status) {
                 case Entry::Result::Wait:
@@ -617,13 +655,11 @@ namespace order {
                     break;
                 
                 case Entry::Result::TP:
-                    newBalance += profit;
                     totalRR += c.riskReward;
                     totalTP++;
                     break;
 
                 case Entry::Result::SL:
-                    newBalance -= loss;
                     totalRR -= c.riskPercentage;
                     totalSL++;
                     break;

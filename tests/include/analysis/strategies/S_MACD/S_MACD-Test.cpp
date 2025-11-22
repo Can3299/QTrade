@@ -64,6 +64,7 @@ int main() {
     defaultOrderSettings.SLPrice = 0.0;
     defaultOrderSettings.riskReward = 2.0f;
     defaultOrderSettings.riskPercentage = 1.0f;
+    defaultOrderSettings.profitLoss = 0.0;
 
     settings_supertrend.factor = 3.0;
 
@@ -196,7 +197,7 @@ int main() {
             if (getMethod == "get") {
                 chartData = getChartData(apiAddr);
 
-            } else if (getMethod.find("getUnlimited ") != std::string::npos) {
+            } else if (getMethod.find("getUnlimited ") != string::npos) {
                 chartData = getUnlimitedChartData(baseCurrency + quoteCurrency, timeframe, getMethod.substr(getMethod.find("getUnlimited") + 1));
 
             } else {
@@ -208,7 +209,7 @@ int main() {
                 networkErrorCount++;
 
 
-                std::this_thread::sleep_for(std::chrono::seconds(timeToSec("1m")));
+                this_thread::sleep_for(chrono::seconds(timeToSec("1m")));
                 continue;
             }
             chartData.pop_back();  // Remove the last Candle because the last Candle is open
@@ -221,7 +222,7 @@ int main() {
             {
                 analyzeChart(chartData, {true, true, false, true});
 
-                std::vector<double> candleCloses;
+                vector<double> candleCloses;
                 for (const auto& c : chartData) {
                     candleCloses.push_back(c.close);
                 }
@@ -254,11 +255,14 @@ int main() {
                     // Change Is Open
                     for (auto& x : positions) {
                         if (x.index == c.index) {
+                            x.openTimestamp = chrono::duration_cast<chrono::milliseconds>(chrono::system_clock::now().time_since_epoch()).count();
+
                             if (placeOrderResponse.success) {
                                 x.status = order::Entry::Result::Open;
                                 log.write({"INFO", "main", "Opening a new Position | Index: " + to_string(x.index)});
                             } else {
                                 x.status = order::Entry::Result::Fail;
+                                x.closeTimestamp = chrono::duration_cast<chrono::milliseconds>(chrono::system_clock::now().time_since_epoch()).count();
                                 log.write({"WARNING", "main", "Failed to open Position | Index: " + to_string(x.index)});
                             }
                         }
@@ -272,27 +276,26 @@ int main() {
             for (auto& c : positions) {
                 if ((c.status == order::Entry::Result::TP || c.status == order::Entry::Result::SL)) {
                     //log.write({"INFO", "main", "Getting out of Position | Index: " + to_string(c.index)});
-                    //const WebResponse cancelResponse = binance::spot::cancelOrder();
                 }
             }
 
 
             for (auto& c : chartData) {
-                std::cout << c.index << "   " << "Feature: ";
+                cout << c.index << "   " << "Feature: ";
                 for (const auto& kv : c.feature) {
-                    std::cout << "Value: " << kv.first << ", Result: ";
-                    visit([](auto&& arg) {std::cout << arg;}, kv.second);
-                    std::cout << "   ";
+                    cout << "Value: " << kv.first << ", Result: ";
+                    visit([](auto&& arg) {cout << arg;}, kv.second);
+                    cout << "   ";
                 }
-                std::cout << "Open: " << c.open << "   " << "High: " << c.high << "   " << "Low: " << c.low << "   " << "Close: " << c.close << std::endl;
+                cout << "Open: " << c.open << "   " << "High: " << c.high << "   " << "Low: " << c.low << "   " << "Close: " << c.close << endl;
 
                 c.feature.clear();
             }
 
 
             checkCount++;
-            std::cout << order::returnStatus(positions, exchange, timeframe, entryProtectionRules_order.balance, checkCount, networkErrorCount, 0, true);
-            std::this_thread::sleep_for(std::chrono::seconds(timeToSec(timeframe) / 2));
+            cout << order::returnStatus(positions, exchange, timeframe, entryProtectionRules_order.balance, checkCount, networkErrorCount, 0, true);
+            this_thread::sleep_for(chrono::seconds(timeToSec(timeframe) / 2));
         }
 
 

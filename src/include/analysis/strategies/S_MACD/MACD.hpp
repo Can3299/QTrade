@@ -1,4 +1,5 @@
 #pragma once
+#include <openssl/ct.h>
 #include <vector>
 
 #include "ExtraLog.hpp"
@@ -167,6 +168,9 @@ namespace sMACD {
             defaultOrderSettings.SLPrice,
             defaultOrderSettings.riskReward,
             defaultOrderSettings.riskPercentage,
+            defaultOrderSettings.profitLoss,
+            ((defaultOrderSettings.status == order::Entry::Result::Open) ? chartData[entryCandleIndex].close_time : 0),
+            0,
             chartData.back(),
             chartData[entryCandleIndex],
             "S_MACD"

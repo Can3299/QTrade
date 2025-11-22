@@ -67,7 +67,7 @@ namespace binance {
 
 
             WebResponse response;
-            double balance = 0.0;
+            double balance = -1.0;
             long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
             std::string query = "timestamp=" + std::to_string(timestamp);
 
@@ -108,7 +108,7 @@ namespace binance {
 
 
             WebResponse response;
-            double margin = 0.0;
+            double margin = -1.0;
             long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
             std::string query = "timestamp=" + std::to_string(timestamp);
 
@@ -209,7 +209,6 @@ namespace binance {
             // When not changed
             if (stepSize == -1.0) {
                 BinanceLog.write({"WARNING", "BINANCE getQuantityStepSize", "Could not get Step Size"});
-                return stepSize;
             } else {
                 BinanceLog.write({"INFO", "BINANCE getQuantityStepSize", "The Step Size was successfully Founded."});
             }
@@ -319,7 +318,7 @@ namespace binance {
             // Check Response
             response = checkResponse(response);
             if (!response.success) {
-                BinanceLog.write({"WARNING", "BINANCE placeOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
+                BinanceLog.write({"WARNING", "BINANCE placeOrder", "Some issues were found in \"response\". | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
 
             return response;
@@ -406,7 +405,7 @@ namespace binance {
 
 
             WebResponse response;
-            double balance = 0.0;
+            double balance = -1.0;
             long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
             std::string query = "timestamp=" + std::to_string(timestamp);
 
@@ -445,7 +444,7 @@ namespace binance {
 
 
             WebResponse response;
-            double margin = 0.0;
+            double margin = -1.0;
             long timestamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
             std::string query = "timestamp=" + std::to_string(timestamp);
 
@@ -544,7 +543,6 @@ namespace binance {
             // When not changed
             if (stepSize == -1.0) {
                 BinanceLog.write({"WARNING", "BINANCE getQuantityStepSize", "Could not get Step Size"});
-                return stepSize;
             } else {
                 BinanceLog.write({"INFO", "BINANCE getQuantityStepSize", "The Step Size was successfully Founded."});
             }
