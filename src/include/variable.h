@@ -1,7 +1,8 @@
 #pragma once
 #include <string>
-#include <map>
+#include <cstdint>
 #include <variant>
+#include <map>
 
 
 struct Candle {

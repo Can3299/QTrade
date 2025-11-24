@@ -1,7 +1,5 @@
 #pragma once
 #include <cstddef>
-#include <cstdint>
-#include <openssl/ct.h>
 #include <vector>
 #include <string>
 #include <cmath>

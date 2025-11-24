@@ -1,5 +1,4 @@
 #pragma once
-#include <openssl/ct.h>
 #include <vector>
 
 #include "ExtraLog.hpp"

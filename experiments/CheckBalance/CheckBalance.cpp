@@ -1,6 +1,7 @@
 #include <iostream>
+#include <iomanip>
 #include <thread>
-#include <chrono>
+#include <ctime>
 #include <string>
 
 #include "ASCIIColors.hpp"
@@ -17,7 +18,7 @@ ExtraLog BinanceLog("./data/Binance.log", {"immediately"});
 
 int main() {
     string answer;
-    cout << "Please enter Symbol" << endl;
+    cout << "|| Please enter Symbol" << endl;
     cout << "> ";
     cin >> answer;
 
@@ -25,7 +26,7 @@ int main() {
 
 
     cout << endl;
-    cout << "Please enter API Key" << endl;
+    cout << "|| Please enter API Key" << endl;
     cout << "> ";
     cin >> answer;
 
@@ -33,7 +34,7 @@ int main() {
 
 
     cout << endl;
-    cout << "Please enter API Secret" << endl;
+    cout << "|| Please enter API Secret" << endl;
     cout << "> ";
     cin >> answer;
 
@@ -49,15 +50,21 @@ int main() {
     while (true) {
         balance = binance::spot::getBalance(API_Key, API_Secret, symbol);
 
-        if (balance != oldBalance) {
-            cout << "Balance: " << balance << endl;
+        if (balance != -1.0) {
+            if (balance != oldBalance) {
+                time_t localTime = time(nullptr);
+                cout << "| Balance: " << balance << " / " << put_time(localtime(&localTime), "%Y-%m-%d %H:%M:%S") <<  endl;
 
 
-            oldBalance = balance;
+                oldBalance = balance;
+            }
+        } else {
+            cout << "|| binance::spot::getBalance error, please check the logs." << endl;
         }
 
 
-        this_thread::sleep_for(chrono::seconds(10));
+
+        this_thread::sleep_for(chrono::seconds(30));
     }
 
 
