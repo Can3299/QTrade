@@ -1,4 +1,6 @@
 #include <iostream>
+#include <string>
+#include <vector>
 
 #define STRATEGY_USE_TESTING
 #define EXTRA_USE_TIME
@@ -7,7 +9,7 @@
 #include "order/order.hpp"
 #include "network.hpp"
 #include "analysis/strategies/S_MACD/MACD.hpp"
-#include "order/platform/Binance/binance.hpp"
+#include "order/broker/brokers.hpp"
 #include "ASCIIColors.hpp"
 #include "extra.hpp"
 
@@ -24,18 +26,7 @@ ExtraLog ExtraHppLog("./data/QTrade.log", {"immediately"});
 int main() {
     ExtraLog log("./data/QTrade.log", {"immediately"});
     log.write({"INFO", "main", "S_MACD-Test was started."});
-    string answer;
 
-
-    cout << "|| Plese Select what you want to do:" << endl;
-    cout << "| 0) Real(Binance)" << endl;
-    cout << "| 1) Featuretest" << endl;
-    cout << "| 2) Backtest" << endl;
-    cout << "> ";
-    cin >> answer;
-
-    vector<Candle> chartData;
-    vector<order::Entry> positions;
     string exchange = "BTC/USDC";
     string timeframe = "1m";
     string backtestTime = "1D";
@@ -47,9 +38,9 @@ int main() {
     string quoteCurrency = exchange.substr(exchange.find("/") + 1);  // Return character after "/" in "exchange"
     
     order::Entry defaultOrderSettings;
-    settings_SuperTrend settings_supertrend;
-    settings_EMA settings_ema;
-    settings_MACD settings_macd;
+    Settings_SuperTrend settings_supertrend;
+    Settings_EMA settings_ema;
+    Settings_MACD settings_macd;
     sMACD::EntryProtection entryProtectionRules_smacd;
     order::EntryProtection entryProtectionRules_order;
 
@@ -64,7 +55,6 @@ int main() {
     defaultOrderSettings.SLPrice = 0.0;
     defaultOrderSettings.riskReward = 2.0f;
     defaultOrderSettings.riskPercentage = 1.0f;
-    defaultOrderSettings.profitLoss = 0.0;
 
     settings_supertrend.factor = 3.0;
 
@@ -93,6 +83,31 @@ int main() {
     entryProtectionRules_order.pastEntryProtection = 4;
     entryProtectionRules_order.stopSeries = 10;
 
+
+    string answer;
+    cout << "|| Plese select what you want to do:" << endl;
+    cout << "| 0) Real" << endl;
+    cout << "| 1) Featuretest" << endl;
+    cout << "| 2) Backtest" << endl;
+    cout << "| 3) Optimization" << endl;
+    cout << "> ";
+    cin >> answer;
+
+    if (answer == "0" || answer == "Real") {
+        cout << endl;
+        cout << "|| Please select which broker you would like to use:" << endl;
+        cout << "| 0) Binance" << endl;
+        cout << "> ";
+        cin >> answer;
+
+        if (answer == "0" || answer == "Binance") {
+
+        } else {
+            cout << "|| Please enter a suitable broker.";
+            return 1;
+        }
+
+    }
 
     cout << endl << endl;
     cout << "|| Parameters Setted To:" << endl;
@@ -142,14 +157,17 @@ int main() {
     cout << endl << endl;
 
 
-    if (answer == "0" || answer == "Real(Binance)") {  // Real Entry
+    if (answer == "0" || answer == "Binance") {  // Real Order
         ifstream dataFile("./keys.test");
         if (!dataFile.is_open()) {
             log.write({"ERROR", "main", "The \"./keys.test\" file for secrets was not found | Please save the secrets in the \"./keys.test\" file with the \"API-KEY\" on the first line and the \"SECRET-KEY\" on the second line."});
-            cout << "| Please save the password in the \"./keys.test\" file with the \"API Key\" on the first line and the \"SECRET Key\" on the second line." << endl;
+            cout << "|| Please save the password in the \"./keys.test\" file with the \"API Key\" on the first line and the \"SECRET Key\" on the second line." << endl;
             return 1;
         }
 
+
+        vector<Candle> chartData;
+        vector<order::Entry> positions;
 
         // Get API Key/SECRET
         vector<string> APICache;
@@ -192,7 +210,15 @@ int main() {
         }
 
         while (true) {
-            entryProtectionRules_order.margin = binance::spot::getMargin(API_Key, API_Secret, quoteCurrency, binance::MarginKind::Available);
+            {
+                double tempMargin = binance::spot::getMargin(API_Key, API_Secret, quoteCurrency, binance::MarginKind::Available);
+                if (tempMargin != -1) {
+                    entryProtectionRules_order.margin = tempMargin;
+                } else {
+                    networkErrorCount++;
+                    log.write({"WARNING", "main", "Can not get available margin from \"binance::spot::getMargin\". | networkErrorCount: " + to_string(networkErrorCount)});
+                }
+            }
 
             if (getMethod == "get") {
                 chartData = getChartData(apiAddr);
@@ -207,7 +233,6 @@ int main() {
 
             if (chartData.empty()) {
                 networkErrorCount++;
-
 
                 this_thread::sleep_for(chrono::seconds(timeToSec("1m")));
                 continue;
@@ -273,11 +298,11 @@ int main() {
                 oldPositionsSize = positions.size();
             }
 
-            for (auto& c : positions) {
-                if ((c.status == order::Entry::Result::TP || c.status == order::Entry::Result::SL)) {
-                    //log.write({"INFO", "main", "Getting out of Position | Index: " + to_string(c.index)});
-                }
-            }
+            // for (auto& c : positions) {
+            //     if ((c.status == order::Entry::Result::TP || c.status == order::Entry::Result::SL)) {
+            //         log.write({"INFO", "main", "Getting out of Position | Index: " + to_string(c.index)});
+            //     }
+            // }
 
 
             for (auto& c : chartData) {
@@ -304,8 +329,105 @@ int main() {
         cout << sMACD::featuretest(exchange, timeframe, defaultOrderSettings, entryProtectionRules_smacd, entryProtectionRules_order, settings_macd, settings_supertrend, getMethod, false, "30s");
 
     } else if (answer == "2" || answer == "Backtest") {  // Backtest
-        cout << sMACD::backtest(exchange, timeframe, backtestTime, defaultOrderSettings, entryProtectionRules_smacd, entryProtectionRules_order, settings_macd, settings_supertrend);
+        vector<Candle> backtestChartData = getUnlimitedChartData(exchange, timeframe, backtestTime);
+        if (backtestChartData.empty()) {
+            StrategyLog.write({"ERROR", "MACD Backtest", "Network Error"});
+            return 1;
+        }
 
+        std::vector<order::Entry> backtestPositions = sMACD::backtest(backtestChartData, defaultOrderSettings, entryProtectionRules_smacd, entryProtectionRules_order, settings_macd, settings_supertrend);
+
+
+        cout << order::returnStatus(backtestPositions, exchange, timeframe, entryProtectionRules_order.balance, backtestChartData.size(), 0, 0, true) << endl;
+    } else if (answer == "3" || answer == "Optimization") {  // Optimization For Parameters
+        sMACD::optimization::GenerationSettings generationSettings;
+        size_t populationSize = 100;
+        size_t generationSize = 100;
+
+        generationSettings.pCrossover = 0.9;
+        generationSettings.pMutateField = 0.08;
+        generationSettings.pMutateNode = 0.3;
+        generationSettings.defaultTree.defaultOrderSettings = defaultOrderSettings;
+        generationSettings.defaultTree.settings_supertrend = settings_supertrend;
+        generationSettings.defaultTree.settings_ema = settings_ema;
+        generationSettings.defaultTree.settings_macd = settings_macd;
+        generationSettings.defaultTree.entryProtectionRules_smacd = entryProtectionRules_smacd;
+        generationSettings.treeSettings.defaultOrderSettings.change = false;
+            generationSettings.treeSettings.defaultOrderSettings.maxRiskReward = 5.0f;
+            generationSettings.treeSettings.defaultOrderSettings.minRiskReward = 1.0f;
+            generationSettings.treeSettings.defaultOrderSettings.maxRiskPercentage = 2.0f;
+            generationSettings.treeSettings.defaultOrderSettings.minRiskPercentage = 0.5f;
+        generationSettings.treeSettings.settings_supertrend.change = true;
+            generationSettings.treeSettings.settings_supertrend.maxFactor = 4.0;
+            generationSettings.treeSettings.settings_supertrend.minFactor = 2.0;
+        generationSettings.treeSettings.settings_ema.change = true;
+            generationSettings.treeSettings.settings_ema.maxPeriod = 11;
+            generationSettings.treeSettings.settings_ema.minPeriod = 7;
+        generationSettings.treeSettings.settings_macd.change = true;
+            generationSettings.treeSettings.settings_macd.maxFastLength = 16;
+            generationSettings.treeSettings.settings_macd.minFastLength = 8;
+            generationSettings.treeSettings.settings_macd.maxSlowLength = 30;
+            generationSettings.treeSettings.settings_macd.minSlowLength = 22;
+            generationSettings.treeSettings.settings_macd.maxSignalSmooth = 10;
+            generationSettings.treeSettings.settings_macd.minSignalSmooth = 8;
+        generationSettings.treeSettings.entryProtectionRules_smacd.change = true;
+            generationSettings.treeSettings.entryProtectionRules_smacd.maxZeroLineTolerance = 400.0;
+            generationSettings.treeSettings.entryProtectionRules_smacd.minZeroLineTolerance = 0.0;
+
+        auto bests = sMACD::optimization::findBestParameters(exchange, timeframe, backtestTime, populationSize, generationSize,entryProtectionRules_order, generationSettings);
+
+
+        sort(bests.begin(), bests.end(), [](const sMACD::optimization::Individual& a, const sMACD::optimization::Individual& b) {
+            return a.result.balanceChange > b.result.balanceChange;
+        });
+
+        if (bests.size() > 5) {
+            bests.erase(bests.begin() + 5, bests.end());
+        }
+
+
+        cout << endl << endl;
+        for (const auto& c : bests) {
+            cout << "|| id: " << c.id << endl;
+            cout << "| rank: " << c.rank << endl;
+            cout << "| crowding: " << c.crowding << endl;
+            cout << "| evaluated: " << c.evaluated << endl;
+            cout << "| || gen: " << endl;
+            cout << "| | || defaultOrderSettings: " << endl;
+            cout << "| | | exchange: " << c.gen.defaultOrderSettings.exchange << endl;
+            cout << "| | | status: " << c.gen.defaultOrderSettings.status << endl;
+            cout << "| | | quantity: " << c.gen.defaultOrderSettings.quantity << endl;
+            cout << "| | | entryPrice: " << c.gen.defaultOrderSettings.entryPrice << endl;
+            cout << "| | | TPPrice: " << c.gen.defaultOrderSettings.TPPrice << endl;
+            cout << "| | | SLPrice: " << c.gen.defaultOrderSettings.SLPrice << endl;
+            cout << "| | | riskReward: " << c.gen.defaultOrderSettings.riskReward << endl;
+            cout << "| | | riskPercentage: " << c.gen.defaultOrderSettings.riskPercentage << endl;
+            cout << "| | || settings_supertrend: " << endl;
+            cout << "| | | factor: " << c.gen.settings_supertrend.factor << endl;
+            cout << "| | || settings_ema: " << endl;
+            cout << "| | | period: " << c.gen.settings_ema.period << endl;
+            cout << "| | || settings_macd: " << endl;
+            cout << "| | | fastLength: " << c.gen.settings_macd.fastLength << endl;
+            cout << "| | | slowLength: " << c.gen.settings_macd.slowLength << endl;
+            cout << "| | | signalSmooth: " << c.gen.settings_macd.signalSmooth << endl;
+            cout << "| | || entryProtectionRules_smacd: " << endl;
+            cout << "| | | useProtectionRules: " << c.gen.entryProtectionRules_smacd.useProtectionRules << endl;
+            cout << "| | | checkCandle: " << c.gen.entryProtectionRules_smacd.checkCandle << endl;
+            cout << "| | | sideProtection: " << c.gen.entryProtectionRules_smacd.sideProtection << endl;
+            cout << "| | | trendProtection: " << c.gen.entryProtectionRules_smacd.trendProtection << endl;
+            cout << "| | | zeroLineTolerance: " << c.gen.entryProtectionRules_smacd.zeroLineTolerance << endl;
+            cout << "| | |" << endl;
+            cout << "| || result: " << endl;
+            cout << "| | Number of Positions: " << c.result.positions.size() << endl;
+            cout << "| | winrate: " << c.result.winrate << endl;
+            cout << "| | balanceChange: " << startBalance << " -> " << startBalance + c.result.balanceChange << endl;
+            cout << "| | totalRR: " << c.result.totalRR << endl;
+            cout << "| | totalTP: " << c.result.totalTP << endl;
+            cout << "| | totalSL: " << c.result.totalSL << endl;
+            cout << "| | fail: " << c.result.fail << endl;
+            cout << endl;
+
+        }
     } else {
         log.write({"ERROR", "main", "No suitable option was selected."});
         cerr << "Please enter a suitable option." << endl;

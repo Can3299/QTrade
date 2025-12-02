@@ -2,9 +2,8 @@
 #include <string>
 #include <vector>
 
-#include "network.hpp"
 #include "ExtraLog.hpp"
-#include "order/platform/platform.h"
+#include "network.hpp"
 
 
 // Binance / https://www.binance.com/en/binance-api
@@ -28,32 +27,25 @@ namespace binance {
     enum TimeInForce {GTC, IOC, FOK};  // https://developers.binance.com/docs/binance-spot-api-docs/enums#time-in-force-timeinforce
 
 
-    WebResponse checkResponse (const WebResponse& response) {
-        WebResponse result = response;
-
-        if (!result.body.empty()) {
-            try {
-                json status = json::parse(result.body);
-
-                if (!status.contains("code") || !status.contains("msg") || status.contains("orderId")) {
-                    result.success = true;
-                }
-            } catch(const json::parse_error& e) {
-                result.success = false;
-            }
-
-            // If Result is HTML Page
-            if (result.body.find("<html>") != std::string::npos && result.body.find("</html>") != std::string::npos) {
-                result.success = false;
-            }
+    bool isResponseSuccessful (const WebResponse& res) {
+        if (res.httpCode != 200) {
+            return false;
         }
 
-        if (result.body.empty() || !result.errorMsg.empty()) {
-            result.success = false;
+        if (!res.errorMsg.empty()) {
+            return false;
+        }
+
+        if (res.body.empty()) {
+            return false;
+        }
+
+        if (res.body.find("<html>") != std::string::npos && res.body.find("</html>") != std::string::npos) {
+            return false;
         }
 
 
-        return result;
+        return true;
     }
 
 
@@ -77,7 +69,7 @@ namespace binance {
 
 
             // Check Response
-            response = checkResponse(response);
+            response.success = isResponseSuccessful(response);
 
 
             if (response.success) {
@@ -118,7 +110,7 @@ namespace binance {
 
 
             // Check Response
-            response = checkResponse(response);
+            response.success = isResponseSuccessful(response);
 
             if (response.success) {
                 BinanceLog.write({"INFO", "BINANCE getBalance", "The balance was successfully received"});
@@ -169,7 +161,7 @@ namespace binance {
 
 
             // Check Response
-            response = checkResponse(response);
+            response.success = isResponseSuccessful(response);
             if (!response.success) {
                 BinanceLog.write({"WARNING", "BINANCE getQuantityStepSize", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
@@ -239,7 +231,7 @@ namespace binance {
 
 
             // Check Response
-            response = checkResponse(response);
+            response.success = isResponseSuccessful(response);
             if (!response.success) {
                 BinanceLog.write({"WARNING", "BINANCE getOpenOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
@@ -316,7 +308,7 @@ namespace binance {
 
 
             // Check Response
-            response = checkResponse(response);
+            response.success = isResponseSuccessful(response);
             if (!response.success) {
                 BinanceLog.write({"WARNING", "BINANCE placeOrder", "Some issues were found in \"response\". | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
@@ -378,7 +370,7 @@ namespace binance {
 
 
             // Check Response
-            response = checkResponse(response);
+            response.success = isResponseSuccessful(response);
             if (!response.success) {
                 BinanceLog.write({"WARNING", "BINANCE setTPOrSL", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body + "."});
             }
@@ -415,7 +407,7 @@ namespace binance {
 
 
             // Check Response
-            response = checkResponse(response);
+            response.success = isResponseSuccessful(response);
 
 
             if (response.success) {
@@ -454,7 +446,7 @@ namespace binance {
 
 
             // Check Response
-            response = checkResponse(response);
+            response.success = isResponseSuccessful(response);
 
             if (response.success) {
                 BinanceLog.write({"INFO", "BINANCE getBalance", "The balance was successfully received"});
@@ -503,7 +495,7 @@ namespace binance {
 
 
             // Check Response
-            response = checkResponse(response);
+            response.success = isResponseSuccessful(response);
             if (!response.success) {
                 BinanceLog.write({"WARNING", "BINANCE getOpenOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
@@ -573,7 +565,7 @@ namespace binance {
 
 
             // Check Response
-            response = checkResponse(response);
+            response.success = isResponseSuccessful(response);
             if (!response.success) {
                 BinanceLog.write({"WARNING", "BINANCE getOpenOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
@@ -635,7 +627,7 @@ namespace binance {
             // Check Respomses
             for (size_t i = 0; i < responses.size(); i++) {
                 auto& c = responses[i];
-                c = checkResponse(c);
+                c.success = isResponseSuccessful(c);
 
                 if (!c.success) {
                     BinanceLog.write({"WARNING", "BINANCE setFuturesSettings", "Some issues were found in \"responses "+ std::to_string(i) +" \" | ErrorMSG: " + c.errorMsg + " Body: " + c.body});
@@ -673,7 +665,7 @@ namespace binance {
 
 
             // Check Response
-            response = checkResponse(response);
+            response.success = isResponseSuccessful(response);
             if (!response.success) {
                 BinanceLog.write({"WARNING", "BINANCE placeOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
@@ -714,7 +706,7 @@ namespace binance {
 
 
             // Check Response
-            response = checkResponse(response);
+            response.success = isResponseSuccessful(response);
             if (!response.success) {
                 BinanceLog.write({"WARNING", "BINANCE setTPOrSL", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }
@@ -748,7 +740,7 @@ namespace binance {
 
 
             // Check Response
-            response = checkResponse(response);
+            response.success = isResponseSuccessful(response);
             if (!response.success) {
                 BinanceLog.write({"WARNING", "BINANCE cancelOrder", "Some issues were found in \"response\" | ErrorMSG: " + response.errorMsg + " Body: " + response.body});
             }

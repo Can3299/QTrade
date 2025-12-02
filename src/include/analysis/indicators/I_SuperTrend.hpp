@@ -1,35 +1,35 @@
 #pragma once
-#include <string>
 #include <vector>
 
 #include "variable.h"
 
 
-struct varSuperTrend {
-    enum trendType {Up, Down};
+struct VarSuperTrend {
+    enum TrendType {Up, Down};
 
-    trendType trend;  // "up"/"down"
+    TrendType trend;
     double upperBand;
     double lowerBand;
 };
 
-struct settings_SuperTrend {
+struct Settings_SuperTrend {
     double factor = 3.0;
 };
 
 
-std::vector<varSuperTrend> findSuperTrend(std::vector<Candle>& chartData, settings_SuperTrend settings) {
+std::vector<VarSuperTrend> findSuperTrend(const std::vector<Candle>& chartData, const Settings_SuperTrend settings) {
     // Input Check
     if (chartData.empty()) {
         return {};
     }
 
+
     // Find SuperTrend
-    std::vector<varSuperTrend> superTrendData;
+    std::vector<VarSuperTrend> superTrendData;
     superTrendData.reserve(chartData.size());
 
     for (size_t i = 0; i < chartData.size(); ++i) {
-        varSuperTrend st;
+        VarSuperTrend st;
 
         double medianPrice = chartData[i].medianPrice;
         double atr = chartData[i].ATR;
@@ -41,12 +41,12 @@ std::vector<varSuperTrend> findSuperTrend(std::vector<Candle>& chartData, settin
             // Set first variable
             st.upperBand = upperBandCalc;
             st.lowerBand = lowerBandCalc;
-            st.trend = (chartData[i].close > lowerBandCalc) ? varSuperTrend::Up : varSuperTrend::Down;
+            st.trend = (chartData[i].close > lowerBandCalc) ? VarSuperTrend::Up : VarSuperTrend::Down;
         } else {
             // After Datas
-            const varSuperTrend& prev = superTrendData[i - 1];
+            const VarSuperTrend& prev = superTrendData[i - 1];
 
-            if (prev.trend == varSuperTrend::Up) {
+            if (prev.trend == VarSuperTrend::Up) {
                 // Lower band
                 lowerBandCalc = std::max(lowerBandCalc, prev.lowerBand);
                 st.lowerBand = lowerBandCalc;
@@ -54,12 +54,12 @@ std::vector<varSuperTrend> findSuperTrend(std::vector<Candle>& chartData, settin
 
                 if (chartData[i].close < lowerBandCalc) {
                     // Trend changed
-                    st.trend = varSuperTrend::Down;
+                    st.trend = VarSuperTrend::Down;
                     st.upperBand = upperBandCalc;
                 } else {
-                    st.trend = varSuperTrend::Up;
+                    st.trend = VarSuperTrend::Up;
                 }
-            } else if (prev.trend == varSuperTrend::Down) {
+            } else if (prev.trend == VarSuperTrend::Down) {
                 // Upper band
                 upperBandCalc = std::min(upperBandCalc, prev.upperBand);
                 st.upperBand = upperBandCalc;
@@ -67,10 +67,10 @@ std::vector<varSuperTrend> findSuperTrend(std::vector<Candle>& chartData, settin
 
                 if (chartData[i].close > upperBandCalc) {
                     // Trend changed
-                    st.trend = varSuperTrend::Up;
+                    st.trend = VarSuperTrend::Up;
                     st.lowerBand = lowerBandCalc;
                 } else {
-                    st.trend = varSuperTrend::Down;
+                    st.trend = VarSuperTrend::Down;
                 }
             }
         }

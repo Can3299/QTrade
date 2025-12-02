@@ -1,63 +1,66 @@
 #pragma once
-#include <string>
 #include <vector>
 
-#include "ExtraLog.hpp"
-#include "variable.h"
 #include "I_EMA.hpp"
 
 
-struct varMACD {
+struct VarMACD {
     //double zeroLine = 0;
     double macdLine;
     double signalLine;
     double histogram;
 };
 
-struct settings_MACD {
+struct Settings_MACD {
     int fastLength = 12;
     int slowLength = 26;
     int signalSmooth = 9;
 };
 
 
-std::vector<varMACD> analyzeWithMACD(std::vector<double>& data, settings_MACD settings) {
+std::vector<VarMACD> analyzeWithMACD(const std::vector<double>& data, const Settings_MACD settings) {
     // Input Check
     if (data.empty()) {
         return {};
     }
 
-    // Caculate EMA
-    std::vector<double> ema12 = findEMA(data, {settings.fastLength});
-    std::vector<double> ema26 = findEMA(data, {settings.slowLength});
 
-    if (ema12.empty() || ema26.empty()) {
+    // Caculate EMA
+    std::vector<double> macd(data.size(), 0.0);  // MACD Line
+    std::vector<double> signal;  // Signal Line
+    std::vector<double> histogram(data.size(), 0.0);  // Histogram
+
+    std::vector<double> emaFast = findEMA(data, {settings.fastLength});  // Fast Length
+    std::vector<double> emaSlow = findEMA(data, {settings.slowLength});  // Slow Length
+
+    if (emaFast.empty() || emaSlow.empty()) {
         return {};
     }
 
 
     // MACD Line
-    std::vector<double> macd(data.size(), 0.0);
     for (size_t i = 0; i < data.size(); i++) {
-        macd[i] = ema12[i] - ema26[i];
+        macd[i] = emaFast[i] - emaSlow[i];
     }
 
     // Sinyal Line
-    std::vector<double> signal = findEMA(macd, {settings.signalSmooth});
+    signal = findEMA(macd, {settings.signalSmooth});
+    if (signal.empty()) {
+        return {};
+    }
 
     // Histogram
-    std::vector<double> hist(data.size(), 0.0);
     for (size_t i = 0; i < data.size(); i++) {
-        hist[i] = macd[i] - signal[i];
+        histogram[i] = macd[i] - signal[i];
     }
 
 
-    std::vector<varMACD> returnData;
+    std::vector<VarMACD> returnData;
     for (size_t i = 0; i < data.size(); i++) {
-        varMACD data = {
+        VarMACD data = {
             macd[i],
             signal[i],
-            hist[i]
+            histogram[i]
         };
 
         returnData.push_back(data);

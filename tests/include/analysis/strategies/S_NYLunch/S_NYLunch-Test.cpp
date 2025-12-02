@@ -5,7 +5,6 @@
 #include "ExtraLog.hpp"
 #include "order/order.hpp"
 #include "analysis/strategies/S_NYLunch/NYLunch.hpp"
-#include "order/platform/Binance/binance.hpp"
 
 using namespace std;
 

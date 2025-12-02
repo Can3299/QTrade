@@ -8,7 +8,7 @@
 #include "json.hpp"
 #include "network.hpp"
 #include "order/order.hpp"
-#include "order/platform/Binance/binance.hpp"
+#include "order/broker/Binance/binance.hpp"
 
 
 extern ExtraLog WatchdogLog;
@@ -42,7 +42,17 @@ namespace order {
             }
 
 
-            void checkOrders() override{
+            std::vector<Entry> getRealOrders(const std::string& API_Key, const std::string& API_Secret, const std::string& symbol) {
+                WebResponse response = binance::spot::getOpenOrder(API_Key, API_Secret);
+                if (!response.success) {
+                    return {};
+                }
+
+                
+            }
+
+
+            void checkOrders() {
                 // Get Real Orders
                 json jOpenOrders = json::parse(binance::spot::getOpenOrder(API_Key, API_Secret, "").body);
 

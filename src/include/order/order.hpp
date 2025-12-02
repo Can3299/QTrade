@@ -423,12 +423,6 @@ namespace order {
 
 
     std::string returnStatus(const std::vector<Entry>& positions, const std::string& exchange, const std::string& timeframe, const double& balance, const int& checkCount, const int& networkErrorCount, const int returnEntryInfo = 0, const bool returnStatistics = true) {
-        // Input Check
-        if (exchange.empty() || timeframe.empty()) {
-            return "";
-        }
-
-        
         std::string statusData;
         double newBalance = balance;
         float totalRR = 0.0f;

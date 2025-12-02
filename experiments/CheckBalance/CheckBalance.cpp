@@ -5,7 +5,7 @@
 #include <string>
 
 #include "ASCIIColors.hpp"
-#include "order/platform/Binance/binance.hpp"
+#include "order/broker/Binance/binance.hpp"
 
 
 using namespace std;
@@ -59,6 +59,7 @@ int main() {
                 oldBalance = balance;
             }
         } else {
+            oldBalance = balance;
             cout << "|| binance::spot::getBalance error, please check the logs." << endl;
         }
 

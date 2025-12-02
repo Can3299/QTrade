@@ -1,23 +1,21 @@
 #pragma once
 #include <vector>
 
-#include "variable.h"
 
-
-struct settings_EMA {
+struct Settings_EMA {
     int period = 9;
 };
 
-std::vector<double> findEMA(const std::vector<double>& data, settings_EMA settings) {
+std::vector<double> findEMA(const std::vector<double>& data, const Settings_EMA settings) {
     // Input Check
     if (data.empty() || data.size() < settings.period) {
         return {};
     }
 
+
     std::vector<double> ema(data.size(), 0.0);
-
-
     double alpha = 2.0 / (settings.period + 1);
+
 
     // First EMA
     double sum = 0.0;

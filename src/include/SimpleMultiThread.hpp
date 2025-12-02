@@ -1,12 +1,15 @@
 #pragma once
 #include <thread>
 #include <queue>
+#include <cstddef>
 #include <vector>
 #include <mutex>
 #include <atomic>
 #include <condition_variable>  // For wake up the Thread
 #include <functional>  // For function variable
-#ifdef defined(_WIN32) || defined(_WIN64)  // Windows
+#ifdef _WIN32  // Windows 32bit
+    #include <windows.h>
+#elif _WIN64  // Windows 64bit
     #include <windows.h>
 #else  // Unix Like
     #include <unistd.h>
@@ -18,7 +21,11 @@
 
 size_t getCPUCores() {
     // thread::hardware_concurrency()
-    #ifdef defined(_WIN32) || defined(_WIN64)  // Windows
+    #ifdef _WIN32  // Windows 32bit
+        SYSTEM_INFO sysInfo;
+        GetSystemInfo(&sysInfo);
+        return sysInfo.dwNumberOfProcessors;
+    #elif _WIN64  // Windows 64bit
         SYSTEM_INFO sysInfo;
         GetSystemInfo(&sysInfo);
         return sysInfo.dwNumberOfProcessors;
@@ -39,7 +46,8 @@ private:
     std::condition_variable condition;
     std::atomic<bool> stop;
 public:
-    ThreadPool(size_t threads) : stop(false) {
+    size_t threads;
+    ThreadPool(size_t thread) : threads(thread), stop(false) {
         for (size_t i = 0; i < threads; i++) {
             workers.emplace_back([this]() {
                 while (true) {
@@ -56,7 +64,7 @@ public:
                             return;
                         }
 
-                        task = move(this->tasks.front());
+                        task = std::move(this->tasks.front());
                         tasks.pop();
                     }
 
@@ -70,7 +78,7 @@ public:
     void enqueue(std::function<void()> task) {
         {
             std::unique_lock<std::mutex> lock(queueMutex);
-            tasks.push(move(task));
+            tasks.push(std::move(task));
         }
         condition.notify_one();
     }
