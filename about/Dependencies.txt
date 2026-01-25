@@ -1,5 +1,6 @@
 Arch Based
 ==================
+pacman -S base-devel
 pacman -S cmake
 pacman -S openssl
 pacman -S curl
@@ -9,6 +10,7 @@ pacman -S util-linux  # For getopt command(optional)
 
 Debian Based
 ==================
+apt install build-essential
 apt install cmake
 apt install openssl
 apt install libssl-dev
