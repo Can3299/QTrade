@@ -1,3 +1,7 @@
+#!/bin/bash
+set -euo pipefail  # Check the exit codes of the commands
+
+
 # Set API Keys
 export API_KEY="<api-key>"
 export API_SECRET="<api-secret>"
