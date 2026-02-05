@@ -1,0 +1,11 @@
+[package]
+name = "check-log-entry"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.100"
+binance-sdk = { version = "39.0.0", features = ["spot"] }
+serde_json = "1.0.149"
+tokio = "1.49.0"
+tracing = "0.1.44"
