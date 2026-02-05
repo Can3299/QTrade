@@ -54,9 +54,9 @@ async fn main() -> Result<()> {
     logger::init();
     // Configuration
     let exchange = "BTCUSDC";
-    let path = "./data/main.log";
-    let searched_prefix = "test";
-    let target_keyword = "ORDER";
+    let path = "./data/QTrade.log";
+    let searched_prefix = "New Position Info";
+    let target_keyword = "Index:";
 
     // Get API keys from env
     let api_key = env::var("API_KEY").unwrap_or_else(|e| {
