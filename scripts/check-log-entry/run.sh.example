@@ -1,0 +1,11 @@
+# Set API Keys
+export API_KEY="<api-key>"
+export API_SECRET="<api-secret>"
+
+# Set Log Level
+# RUST_LOG=trace
+# RUST_LOG=debug
+# RUST_LOG=info
+# RUST_LOG=warn
+# RUST_LOG=error
+RUST_LOG=debug ./check-log-entry.run
