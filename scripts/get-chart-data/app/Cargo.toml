@@ -1,0 +1,12 @@
+[package]
+name = "get-chart-data"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+tokio = { version = "1.49.0", features = ["full"] }
+tracing = "0.1.44"
+tracing-subscriber = "0.3.22"
+serde_json = "1.0.149"
+
+binance_api = { path = "../packages/binance_api/"}

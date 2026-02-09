@@ -1,0 +1,15 @@
+[workspace]
+members = [
+    "app",
+    "packages/time",
+    "packages/binance_api",
+    "packages/analyse/incicator/killzone",
+]
+resolver = "2"
+
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+description = ""
+authors = ["QTrade"]

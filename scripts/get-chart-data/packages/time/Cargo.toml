@@ -1,0 +1,8 @@
+[package]
+name = "time"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+authors.workspace = true
+
+[dependencies]
