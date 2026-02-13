@@ -46,21 +46,20 @@ namespace sMACD {
     };
 
 
-    bool findEntry(std::vector<Candle>& chartData, std::vector<VarMACD> MACDData, std::vector<VarSuperTrend> superTrendData, std::vector<order::Entry>& positions, order::Entry defaultOrderSettings, EntryProtection entryProtectionRules, order::EntryProtection entryProtectionRules_order) {
+    order::Entry findEntry(std::vector<Candle>& chartData, std::vector<VarMACD> MACDData, std::vector<VarSuperTrend> superTrendData, order::Entry defaultOrderSettings, EntryProtection entryProtectionRules, order::EntryProtection entryProtectionRules_order) {
         // Input Check
         if (chartData.empty() || MACDData.empty() || superTrendData.empty()) {
-            return false;
+            return {};
         }
         if (MACDData.size() < chartData.size() || superTrendData.size() < chartData.size()) {
-            return false;
+            return {};
         }
 
 
+        order::Entry newOrder;
+        int entryCandleIndex;
         double zeroLine = 0.0;
 
-
-        int entryCandleIndex = -1;
-        order::Entry::Direction entrySide;
 
         // With Histogram
         for (int i = static_cast<int>(MACDData.size()) - 1; i > 0; i--) {
@@ -69,14 +68,48 @@ namespace sMACD {
 
             if (curr.histogram > zeroLine && prev.histogram < zeroLine) {
                 // Decline to Rist
-                entrySide = order::Entry::Direction::Long;
+                newOrder.index = 0;  // Default
+                newOrder.exchange = defaultOrderSettings.exchange;
+                newOrder.direction = order::Entry::Direction::Long;
+                newOrder.orderType = defaultOrderSettings.orderType;
+                newOrder.status = defaultOrderSettings.status;
+                newOrder.quantity = defaultOrderSettings.quantity;
+                newOrder.entryPrice = chartData.back().open;
+                newOrder.TPPrice = defaultOrderSettings.TPPrice;
+                newOrder.SLPrice = defaultOrderSettings.SLPrice;
+                newOrder.riskReward = defaultOrderSettings.riskReward;
+                newOrder.riskPercentage = defaultOrderSettings.riskPercentage;
+                newOrder.profitLoss = defaultOrderSettings.profitLoss;
+                newOrder.openTimestamp = ((defaultOrderSettings.status == order::Entry::Result::Open) ? chartData[i].close_time : 0);
+                newOrder.closeTimestamp = 0;
+                newOrder.enteredCandle = chartData.back();
+                newOrder.analizedCandle = chartData[i];
+                newOrder.signalReason = "S_MACD";
+
                 entryCandleIndex = i;
 
 
                 break;
             } else if (curr.histogram < zeroLine && prev.histogram > zeroLine) {
                 // Rise to Decline
-                entrySide = order::Entry::Direction::Short;
+                newOrder.index = 0;  // Default
+                newOrder.exchange = defaultOrderSettings.exchange;
+                newOrder.direction = order::Entry::Direction::Long;
+                newOrder.orderType = defaultOrderSettings.orderType;
+                newOrder.status = defaultOrderSettings.status;
+                newOrder.quantity = defaultOrderSettings.quantity;
+                newOrder.entryPrice = chartData.back().open;
+                newOrder.TPPrice = defaultOrderSettings.TPPrice;
+                newOrder.SLPrice = defaultOrderSettings.SLPrice;
+                newOrder.riskReward = defaultOrderSettings.riskReward;
+                newOrder.riskPercentage = defaultOrderSettings.riskPercentage;
+                newOrder.profitLoss = defaultOrderSettings.profitLoss;
+                newOrder.openTimestamp = ((defaultOrderSettings.status == order::Entry::Result::Open) ? chartData[i].close_time : 0);
+                newOrder.closeTimestamp = 0;
+                newOrder.enteredCandle = chartData.back();
+                newOrder.analizedCandle = chartData[i];
+                newOrder.signalReason = "S_MACD";
+
                 entryCandleIndex = i;
 
 
@@ -84,7 +117,7 @@ namespace sMACD {
             }
         }
 
-        // With MACD Lines
+        // With MACD Lines(Old)
         // for (int i = static_cast<int>(MACDData.size()) - 1; i > 0; i--) {
         //     const auto& curr = MACDData[i];
         //     const auto& prev = MACDData[i - 1];
@@ -106,8 +139,8 @@ namespace sMACD {
         //     }
         // }
 
-        if (entryCandleIndex == -1) {
-            return false;
+        if (newOrder.signalReason == "") {
+            return {};
         }
 
 
@@ -125,65 +158,45 @@ namespace sMACD {
 
             if (entryProtectionRules.trendProtection) {
                 if (superTrendData.back().trend == VarSuperTrend::Up) {
-                    if (entrySide == order::Entry::Direction::Short) {
-                        return false;
+                    if (newOrder.direction == order::Entry::Direction::Short) {
+                        return {};
                     }
                 } else if (superTrendData.back().trend == VarSuperTrend::Down) {
-                    if (entrySide == order::Entry::Direction::Long) {
-                        return false;
+                    if (newOrder.direction == order::Entry::Direction::Long) {
+                        return {};
                     }
                 } else {
                     StrategyLog.write({"WARNING", "sMACD findEntry", "Could not get Trend data for \"entryProtectionRules.trendProtection\""});
-                    return false;
+                    return {};
                 }
             }
 
             if (entryProtectionRules.sideProtection) {
-                if (entrySide == order::Entry::Direction::Long) {
+                if (newOrder.direction == order::Entry::Direction::Long) {
                     if (checkCandleMACD.macdLine > zeroLine || checkCandleMACD.signalLine > zeroLine) {
-                        return false;
+                        return {};
                     }
-                } else if (entrySide == order::Entry::Direction::Short) {
+                } else if (newOrder.direction == order::Entry::Direction::Short) {
                     if (zeroLine > checkCandleMACD.macdLine || zeroLine > checkCandleMACD.signalLine) {
-                        return false;
+                        return {};
                     }
                 }
             }
             
             if (entryProtectionRules.zeroLineTolerance != 0) {
                 if (std::abs(checkCandleMACD.macdLine) < zeroLine + entryProtectionRules.zeroLineTolerance || std::abs(checkCandleMACD.signalLine) < zeroLine + entryProtectionRules.zeroLineTolerance) {
-                    return false;
+                    return {};
 
                 }
             }
         }
 
 
-        order::Entry newEntry = {
-            0,  // Default
-            defaultOrderSettings.exchange,
-            entrySide,
-            defaultOrderSettings.orderType,
-            defaultOrderSettings.status,
-            defaultOrderSettings.quantity,
-            chartData.back().open,
-            defaultOrderSettings.TPPrice,
-            defaultOrderSettings.SLPrice,
-            defaultOrderSettings.riskReward,
-            defaultOrderSettings.riskPercentage,
-            defaultOrderSettings.profitLoss,
-            ((defaultOrderSettings.status == order::Entry::Result::Open) ? chartData[entryCandleIndex].close_time : 0),
-            0,
-            chartData.back(),
-            chartData[entryCandleIndex],
-            "S_MACD"
-        };
-
-        if (order::addPosition(chartData, positions, newEntry, entryProtectionRules_order)) {
-            StrategyLog.write({"INFO", "sMACD findEntry", "New Entry opened"});
-            return true;
-        }
-        return false;
+        // if (order::addPosition(chartData, positions, newEntry, entryProtectionRules_order)) {
+        //     StrategyLog.write({"INFO", "sMACD findEntry", "New Entry opened"});
+        //     return true;
+        // }
+        return newOrder;
     }
 
     #ifdef STRATEGY_USE_TESTING
@@ -241,8 +254,11 @@ namespace sMACD {
                     for (const auto& c : chartData) {
                         candleCloses.push_back(c.close);
                     }
-                    findEntry(chartData, analyzeWithMACD(candleCloses, settings_macd), findSuperTrend(chartData, settings_supertrend), positions, defaultOrderSettings, entryProtectionRules, entryProtectionRules_order);
-                    
+                    order::Entry newEntry = findEntry(chartData, analyzeWithMACD(candleCloses, settings_macd), findSuperTrend(chartData, settings_supertrend), defaultOrderSettings, entryProtectionRules, entryProtectionRules_order);
+                    if (newEntry.signalReason != "") {
+                        order::addPosition(chartData, positions, newEntry, entryProtectionRules_order);
+                    }
+
                     order::checkEntrys(chartData, positions);
                 }
 
@@ -285,8 +301,11 @@ namespace sMACD {
                     for (const auto& c : backtestData) {
                         candleCloses.push_back(c.close);
                     }
-                    findEntry(backtestData, analyzeWithMACD(candleCloses, settings_macd), findSuperTrend(backtestData, settings_supertrend), positions, defaultOrderSettings, entryProtectionRules, entryProtectionRules_order);
-                    
+                    order::Entry newEntry = findEntry(backtestData, analyzeWithMACD(candleCloses, settings_macd), findSuperTrend(backtestData, settings_supertrend), defaultOrderSettings, entryProtectionRules, entryProtectionRules_order);
+                    if (newEntry.signalReason != "") {
+                        order::addPosition(chartData, positions, newEntry, entryProtectionRules_order);
+                    }
+
                     order::checkEntrys(backtestData, positions);
                 }
 

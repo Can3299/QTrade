@@ -251,8 +251,11 @@ int main() {
                 for (const auto& c : chartData) {
                     candleCloses.push_back(c.close);
                 }
-                sMACD::findEntry(chartData, analyzeWithMACD(candleCloses, settings_macd), findSuperTrend(chartData, settings_supertrend), positions, defaultOrderSettings, entryProtectionRules_smacd, entryProtectionRules_order);
-                
+                order::Entry newEntry = sMACD::findEntry(chartData, analyzeWithMACD(candleCloses, settings_macd), findSuperTrend(chartData, settings_supertrend), defaultOrderSettings, entryProtectionRules_smacd, entryProtectionRules_order);
+                if (newEntry.signalReason != "") {
+                    order::addPosition(chartData, positions, newEntry, entryProtectionRules_order);
+                }
+
                 order::checkEntrys(chartData, positions);
             }
 
