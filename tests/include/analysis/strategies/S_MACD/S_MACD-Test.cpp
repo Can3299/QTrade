@@ -244,6 +244,7 @@ int main() {
 
 
             // Analyze Chart
+            bool newEntryFound = false;
             {
                 analyzeChart(chartData, {true, true, false, true});
 
@@ -251,13 +252,25 @@ int main() {
                 for (const auto& c : chartData) {
                     candleCloses.push_back(c.close);
                 }
-                order::Entry newEntry = sMACD::findEntry(chartData, analyzeWithMACD(candleCloses, settings_macd), findSuperTrend(chartData, settings_supertrend), defaultOrderSettings, entryProtectionRules_smacd, entryProtectionRules_order);
-                if (newEntry.signalReason != "") {
-                    order::addPosition(chartData, positions, newEntry, entryProtectionRules_order);
+                auto newEntry = sMACD::findEntry(chartData, analyzeWithMACD(candleCloses, settings_macd), findSuperTrend(chartData, settings_supertrend), defaultOrderSettings, entryProtectionRules_smacd, entryProtectionRules_order);
+                if (newEntry.has_value()) {
+                    newEntryFound = order::addPosition(chartData, positions, *newEntry, entryProtectionRules_order);
                 }
 
                 order::checkEntrys(chartData, positions);
             }
+            // if (!newEntryFound) {
+            //     const WebResponse placeOrderResponse = binance::spot::placeOrder(API_Key, API_Secret, "OR_" + to_string(positions.back().index), exchange, ((positions.back().direction == order::Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), binance::OrderType::Market, positions.back().quantity);
+
+            //     if (placeOrderResponse.success) {
+            //         const WebResponse setTPOrSLResponse = binance::spot::setTPOrSL(API_Key, API_Secret, "TP-SL_" + to_string(positions.back().index), exchange, ((positions.back().direction == order::Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), positions.back().quantity, positions.back().TPPrice, positions.back().SLPrice, binance::TimeInForce::GTC);
+            //         positions.back().status = order::Entry::Result::Open;
+            //         log.write({"INFO", "main", "Opening a new Position | Index: " + to_string(positions.back().index)});
+            //     } else {
+            //         positions.back().closeTimestamp = chrono::duration_cast<chrono::milliseconds>(chrono::system_clock::now().time_since_epoch()).count();
+            //         log.write({"WARNING", "main", "Failed to open Position | Index: " + to_string(positions.back().index)});
+            //     }
+            // }
 
 
             // Real Entry
