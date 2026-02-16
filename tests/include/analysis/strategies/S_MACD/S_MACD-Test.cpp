@@ -259,6 +259,7 @@ int main() {
 
                 order::checkEntrys(chartData, positions);
             }
+            // Real Entry
             // if (!newEntryFound) {
             //     const WebResponse placeOrderResponse = binance::spot::placeOrder(API_Key, API_Secret, "OR_" + to_string(positions.back().index), exchange, ((positions.back().direction == order::Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), binance::OrderType::Market, positions.back().quantity);
 
@@ -270,6 +271,8 @@ int main() {
             //         positions.back().closeTimestamp = chrono::duration_cast<chrono::milliseconds>(chrono::system_clock::now().time_since_epoch()).count();
             //         log.write({"WARNING", "main", "Failed to open Position | Index: " + to_string(positions.back().index)});
             //     }
+
+            //     newEntryFound = false;
             // }
 
 
