@@ -260,7 +260,7 @@ int main() {
                 order::checkEntrys(chartData, positions);
             }
             // Real Entry
-            // if (!newEntryFound) {
+            // if (newEntryFound && !positions.empty()) {
             //     const WebResponse placeOrderResponse = binance::spot::placeOrder(API_Key, API_Secret, "OR_" + to_string(positions.back().index), exchange, ((positions.back().direction == order::Entry::Direction::Long) ? binance::Side::Buy : binance::Side::Sell), binance::OrderType::Market, positions.back().quantity);
 
             //     if (placeOrderResponse.success) {

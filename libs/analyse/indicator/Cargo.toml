@@ -1,0 +1,22 @@
+[package]
+name = "indicator"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+authors.workspace = true
+
+[features]
+default = ["wf"]
+median_price = []
+tr = []
+wf = []
+sma = []
+smma = []
+ema = []
+rma = []
+wma = []
+atr = ["tr", "sma", "smma", "ema", "rma", "wma"]
+macd = ["ema"]
+supertrend = []
+
+[dependencies]

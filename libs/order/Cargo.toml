@@ -1,0 +1,11 @@
+[package]
+name = "order"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+authors.workspace = true
+
+[dependencies]
+rust_decimal = "1.40.0"
+common = { path = "../exchange/common" }
+uuid = { version = "1.21.0", features = ["v4"] }

@@ -1,0 +1,13 @@
+[package]
+name = "macd"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+authors.workspace = true
+
+[dependencies]
+common = { path = "../../../exchange/common" }
+order = { path = "../../../order" }
+indicator = { path = "../../indicator", features = ["macd", "supertrend"] }
+uuid = { version = "1.21.0", features = ["v4"] }
+rust_decimal = "1.40.0"

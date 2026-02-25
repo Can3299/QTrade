@@ -1,0 +1,397 @@
+use std::fmt;
+use std::{collections::VecDeque, error::Error};
+
+use common::{Direction, Exchange, Kline, OrderType, PositionResult};
+use rust_decimal::Decimal;
+use rust_decimal::prelude::FromPrimitive;
+use uuid::Uuid;
+
+#[derive(Debug)]
+pub enum PositionError {
+    EmptyData,
+    ImproperData,
+    ImproperSetting,
+    NoEntry,
+}
+impl fmt::Display for PositionError {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let s = match self {
+            PositionError::EmptyData => "Input data can not be empty",
+            PositionError::ImproperData => "Improper data",
+            PositionError::ImproperSetting => "Improper setting",
+            PositionError::NoEntry => "No entry found",
+        };
+
+        return write!(f, "{}", s);
+    }
+}
+impl Error for PositionError {}
+
+pub enum RiskCalculationUnit {
+    Balance,
+    Margin,
+}
+pub enum SameEntryCheckType {
+    Symbol,
+    Exchange,
+    Direction,
+    OrderType,
+    Status,
+    EntryPrice,
+    TpPrice,
+    SlPrice,
+    RiskRerwardRatio,
+    CreateTime,
+    OpenTime,
+    EnteryCandeOpenTime,
+    EnteryCandeCloseTime,
+    AnalizedCandeOpenTime,
+    AnalizedCandeCloseTime,
+    StrategyName,
+    PositionReason,
+    PositionNote,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+pub struct PositionFees {
+    pub entry_fee: Decimal,
+    pub exit_fee: Decimal,
+    pub funding_fee: Option<Decimal>,
+}
+#[derive(Clone, Default, PartialEq)]
+pub struct Position {
+    // Identifying Information
+    pub id: String,
+    pub symbol: String,
+    pub exchange: Exchange,
+    pub direction: Direction,
+    pub order_type: OrderType,
+    pub status: PositionResult,
+
+    // Financial Values
+    pub leverage: u32,
+    pub quantity: Decimal,
+    pub entry_price: Decimal,
+    pub tp_price: Option<Decimal>,
+    pub sl_price: Option<Decimal>,
+    pub exit_price: Option<Decimal>,
+
+    // Risk And PNL
+    pub fees: PositionFees,
+    pub risk_reward_ratio: [Decimal; 2],
+    pub realized_pnl: Decimal,
+    pub unrealized_pnl: Decimal,
+
+    // Time Stamps
+    pub create_time: u64,
+    pub open_time: Option<u64>,
+    pub close_time: Option<u64>,
+
+    // Data Payload
+    pub entry_candle: Option<Kline>,
+    pub analyzed_candle: Option<Kline>,
+    pub exit_candle: Option<Kline>,
+
+    // Metadata
+    pub strategy_name: String,
+    pub position_reason: String,
+    pub position_note: String,
+}
+
+pub struct Positions {
+    pub active_positions: VecDeque<Position>,
+    pub deactive_positions: VecDeque<Position>,
+}
+
+pub struct AccountStatus {
+    pub balance: Decimal,
+    pub margin: Decimal,
+    pub quantity_step_size: Decimal, // Step size to be able to open a transaction
+    pub insufficient_full_margin: bool, // If the margin is insufficient, the transaction will be opened with full margin.
+    pub risk_calculation_unit: RiskCalculationUnit,
+}
+
+pub struct EntryProtectionOrder {
+    pub use_protection_rules: bool,
+    pub check_input_entry: bool,
+    pub check_position: bool,
+    pub block_non_tp_entry: bool,
+    pub block_non_sl_entry: bool,
+    pub suitable_position_direction: Option<[Direction; 2]>,
+    pub same_entry_check_type: Option<Vec<SameEntryCheckType>>,
+    pub past_entry_protection: Option<usize>,
+}
+
+fn is_same_entry(p: &Position, check_pos: &Position, check_types: &[SameEntryCheckType]) -> bool {
+    // all: Stop at the first false
+    check_types.iter().all(|check| match check {
+        SameEntryCheckType::Symbol => p.symbol == check_pos.symbol,
+        SameEntryCheckType::Exchange => p.exchange == check_pos.exchange,
+        SameEntryCheckType::Direction => p.direction == check_pos.direction,
+        SameEntryCheckType::OrderType => p.order_type == check_pos.order_type,
+        SameEntryCheckType::Status => p.status == check_pos.status,
+        SameEntryCheckType::EntryPrice => p.entry_price == check_pos.entry_price,
+        SameEntryCheckType::TpPrice => p.tp_price == check_pos.tp_price,
+        SameEntryCheckType::SlPrice => p.sl_price == check_pos.sl_price,
+        SameEntryCheckType::RiskRerwardRatio => p.risk_reward_ratio == check_pos.risk_reward_ratio,
+        SameEntryCheckType::CreateTime => p.create_time == check_pos.create_time,
+        SameEntryCheckType::OpenTime => p.open_time == check_pos.open_time,
+        SameEntryCheckType::StrategyName => p.strategy_name == check_pos.strategy_name,
+        SameEntryCheckType::PositionReason => p.position_reason == check_pos.position_reason,
+        SameEntryCheckType::PositionNote => p.position_note == check_pos.position_note,
+
+        SameEntryCheckType::EnteryCandeOpenTime => {
+            p.entry_candle.as_ref().map(|c| c.open_time)
+                == check_pos.entry_candle.as_ref().map(|c| c.open_time)
+        }
+        SameEntryCheckType::EnteryCandeCloseTime => {
+            p.entry_candle.as_ref().map(|c| c.close_time)
+                == check_pos.entry_candle.as_ref().map(|c| c.close_time)
+        }
+        SameEntryCheckType::AnalizedCandeOpenTime => {
+            p.analyzed_candle.as_ref().map(|c| c.open_time)
+                == check_pos.analyzed_candle.as_ref().map(|c| c.open_time)
+        }
+        SameEntryCheckType::AnalizedCandeCloseTime => {
+            p.analyzed_candle.as_ref().map(|c| c.close_time)
+                == check_pos.analyzed_candle.as_ref().map(|c| c.close_time)
+        }
+    })
+}
+
+pub fn open_position(
+    chart_data: &[Kline],
+    new_entry: &[Position],
+    setting: &EntryProtectionOrder,
+    account_info: &AccountStatus,
+) -> Result<Vec<Position>, PositionError> {
+    if chart_data.is_empty() || new_entry.is_empty() {
+        return Err(PositionError::EmptyData);
+    }
+
+    let mut opened_positions: Vec<Position> = Vec::with_capacity(new_entry.len());
+    let mut found_improper_data: bool = false;
+
+    // Check Input Entry
+    if setting.use_protection_rules && setting.check_input_entry {
+        for entry in new_entry {
+            let mut p = entry.clone();
+
+            if p.id.is_empty() {
+                p.id = Uuid::new_v4().to_string();
+            }
+
+            if p.symbol.is_empty() {
+                found_improper_data = true;
+                continue;
+            }
+
+            if p.status != PositionResult::Pending {
+                found_improper_data = true;
+                continue;
+            }
+
+            if entry.quantity != Position::default().quantity {
+                let risk_calculation_unit = match account_info.risk_calculation_unit {
+                    RiskCalculationUnit::Balance => account_info.balance,
+                    RiskCalculationUnit::Margin => account_info.margin,
+                };
+
+                // 0.5 / 100 = 0.005
+                let risk_percentage: Decimal = Decimal::new(5, 3);
+
+                if let Some(sl_price) = entry.sl_price {
+                    let price_diff: Decimal = (entry.entry_price - sl_price).abs();
+
+                    // Zero-division
+                    if !price_diff.is_zero() {
+                        let raw_quantity = (risk_calculation_unit * risk_percentage) / price_diff;
+
+                        if !account_info.quantity_step_size.is_zero() {
+                            p.quantity = (raw_quantity / account_info.quantity_step_size).floor()
+                                * account_info.quantity_step_size;
+                        } else {
+                            p.quantity = raw_quantity;
+                        }
+                    }
+                }
+            }
+
+            if entry.risk_reward_ratio == Position::default().risk_reward_ratio {}
+
+            opened_positions.push(p);
+        }
+
+        if opened_positions.is_empty() {
+            return Err(if found_improper_data {
+                PositionError::ImproperData
+            } else {
+                PositionError::NoEntry
+            });
+        }
+    } else {
+        opened_positions = new_entry.to_vec();
+    }
+
+    // Check Position
+    if setting.use_protection_rules && setting.check_position {
+        opened_positions.retain(|p| {
+            if setting.block_non_tp_entry && p.tp_price.is_none() {
+                found_improper_data = true;
+                return false;
+            }
+
+            if setting.block_non_sl_entry && p.sl_price.is_none() {
+                found_improper_data = true;
+                return false;
+            }
+
+            if let (Some(tp), Some(sl)) = (p.tp_price, p.sl_price) {
+                let status: bool;
+                match p.direction {
+                    Direction::Long => status = tp > sl && sl < p.entry_price,
+                    Direction::Short => status = tp < sl && sl > p.entry_price,
+                }
+
+                if !status {
+                    found_improper_data = true;
+                    return false;
+                }
+            }
+
+            if let Some(suitable_directions) = &setting.suitable_position_direction {
+                if !suitable_directions.contains(&p.direction) {
+                    found_improper_data = true;
+                    return false;
+                }
+            }
+
+            if let Some(past_entry_len) = setting.past_entry_protection {
+                if let Some(analyzed_candle) = &p.analyzed_candle {
+                    // saturating_sub ile dizinin dışına çıkma (panic) ihtimali yok edildi
+                    let start_index = chart_data.len().saturating_sub(past_entry_len);
+                    if !chart_data[start_index..].contains(analyzed_candle) {
+                        found_improper_data = true;
+                        return false;
+                    }
+                }
+            }
+
+            if p.quantity == Position::default().quantity {
+                found_improper_data = true;
+                return false;
+            }
+
+            true
+        });
+
+        if let Some(check_type) = &setting.same_entry_check_type {
+            let mut i: usize = 0;
+            while i < opened_positions.len() {
+                let mut j = i + 1;
+
+                while j < opened_positions.len() {
+                    if is_same_entry(&opened_positions[i], &opened_positions[j], check_type) {
+                        found_improper_data = true;
+                        opened_positions.remove(j);
+                    } else {
+                        j += 1;
+                    }
+                }
+
+                i += 1;
+            }
+        }
+
+        if opened_positions.is_empty() {
+            return Err(if found_improper_data {
+                PositionError::ImproperData
+            } else {
+                PositionError::NoEntry
+            });
+        }
+    }
+
+    return Ok(opened_positions);
+}
+
+pub fn check_position(
+    positions: &mut Positions,
+    chart_data: &[Kline],
+) -> Result<Vec<Position>, PositionError> {
+    if chart_data.is_empty() || positions.active_positions.is_empty() {
+        return Err(PositionError::EmptyData);
+    }
+
+    let mut newly_closed_positions: Vec<Position> = Vec::new();
+    let mut still_active_positions: VecDeque<Position> =
+        VecDeque::with_capacity(positions.active_positions.len());
+
+    while let Some(mut position) = positions.active_positions.pop_front() {
+        let mut is_closed: bool = false;
+
+        // Find enry_candle index
+        let start_idx: Option<usize> = position.entry_candle.as_ref().and_then(|entry_candle| {
+            chart_data
+                .iter()
+                .position(|c| c.open_time == entry_candle.open_time)
+        });
+
+        if let Some(idx) = start_idx {
+            for candle in &chart_data[idx..] {
+                let candle_close: Decimal =
+                    Decimal::from_f64(candle.close).unwrap_or(Decimal::ZERO);
+                let candle_high: Decimal = Decimal::from_f64(candle.high).unwrap_or(Decimal::ZERO);
+                let candle_low: Decimal = Decimal::from_f64(candle.low).unwrap_or(Decimal::ZERO);
+
+                position.unrealized_pnl = match position.direction {
+                    Direction::Long => (candle_close - position.entry_price) * position.quantity,
+                    Direction::Short => (position.entry_price - candle_close) * position.quantity,
+                };
+
+                let is_tp: bool = match (position.direction, position.tp_price) {
+                    (Direction::Long, Some(tp)) => candle_high >= tp,
+                    (Direction::Short, Some(tp)) => candle_low <= tp,
+                    _ => false,
+                };
+
+                let is_sl: bool = match (position.direction, position.sl_price) {
+                    (Direction::Long, Some(sl)) => candle_low <= sl,
+                    (Direction::Short, Some(sl)) => candle_high >= sl,
+                    _ => false,
+                };
+
+                if is_tp || is_sl {
+                    position.status = if is_tp && is_sl {
+                        PositionResult::ExitFail
+                    } else if is_tp {
+                        PositionResult::Tp
+                    } else {
+                        PositionResult::Sl
+                    };
+
+                    position.close_time = Some(candle.close_time);
+                    position.exit_price = Some(candle_close);
+                    position.exit_candle = Some(candle.clone());
+                    position.realized_pnl = position.unrealized_pnl;
+                    position.unrealized_pnl = Decimal::ZERO;
+
+                    is_closed = true;
+
+                    break;
+                }
+            }
+        }
+
+        if is_closed {
+            newly_closed_positions.push(position.clone());
+            positions.deactive_positions.push_back(position);
+        } else {
+            still_active_positions.push_back(position);
+        }
+    }
+
+    positions.active_positions = still_active_positions;
+
+    return Ok(newly_closed_positions);
+}

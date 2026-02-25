@@ -20,7 +20,7 @@ async fn main() -> ExitCode {
         .init();
 
 
-    // Configuration
+    // Parameters
     enum ReturnFormat {
         Simple,
         Detailed,
@@ -40,15 +40,14 @@ async fn main() -> ExitCode {
     let mut return_json_format: ReturnJsonFormat = ReturnJsonFormat::Pretty;
     let mut file_path: Option<String>;
 
-    // Get Configuration
+    // Get Parameters
     {
-        // Parameters
-        let help_page = format!(
+        let help_page: String = format!(
         "{} - {}\n{}\n{}",
         APP_NAME,
         APP_VERSION,
         APP_DESCRIPTION,
-r#"// -E / --exchange  <string>
+r##"// -E / --exchange  <string>
 // -T / --timeframe
 // -DA / --data-amount  <integer-i32>
 // -ST / --start-time  <timestamp-i64>
@@ -56,11 +55,12 @@ r#"// -E / --exchange  <string>
 // --format  <enum(Simple/Detailed)> <enum(Normal/Extended)>
 // --js-format  <enum(Normal/Pretty)>
 // --file-path  <string>
-// -h / --help  ?<arg>                                         // Provides information about the operation of the program"#
+// -h / --help  ?<arg>                                         // Provides information about the operation of the program"##
         );
         let args: Vec<String> = env::args().collect();
         let mut operation_succesful: bool = true;
-        let mut i: usize = 1;
+
+        let mut i: usize = 1;  // Pass App Name
         while i < args.len() - 1 {
             let arg: &String = &args[i];
             let next_arg: &String = &args[i + 1];

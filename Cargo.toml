@@ -1,0 +1,17 @@
+[workspace]
+members = [
+    "app/qtrade",
+    "libs/analyse/indicator",
+    "libs/analyse/strategy/macd",
+    "libs/exchange/common",
+    "libs/order",
+    "libs/exchange/binance",
+    ]
+resolver = "2"
+
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+description = ""
+authors = ["QTrade"]
