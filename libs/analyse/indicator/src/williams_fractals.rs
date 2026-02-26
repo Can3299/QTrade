@@ -8,14 +8,14 @@ pub struct WFData {
     pub fractal_low: bool,
 }
 
-pub struct SettingWF {
+pub struct SettingWf {
     pub factor: usize,
 }
 
 pub fn calculate_wf(
     candle_high: &[f64],
     candle_low: &[f64],
-    setting: SettingWF,
+    setting: &SettingWf,
 ) -> Result<Vec<WFData>, IndicatorError> {
     if candle_high.is_empty() || candle_low.is_empty() {
         return Err(IndicatorError::EmptyData);

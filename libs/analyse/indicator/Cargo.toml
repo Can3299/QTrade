@@ -6,7 +6,7 @@ description.workspace = true
 authors.workspace = true
 
 [features]
-default = ["wf"]
+default = []
 median_price = []
 tr = []
 wf = []

@@ -6,7 +6,7 @@ pub struct SettingSmma {
 
 pub fn calculate_smma(
     candle_data: &[f64],
-    setting: SettingSmma,
+    setting: &SettingSmma,
 ) -> Result<Vec<f64>, IndicatorError> {
     if candle_data.is_empty() {
         return Err(IndicatorError::EmptyData);

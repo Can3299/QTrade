@@ -1,13 +1,25 @@
+#[cfg(feature = "strategy_test")]
+use std::collections::VecDeque;
 use std::error::Error;
 use std::fmt;
 
 use common::{Direction, Kline, OrderType, PositionResult};
+#[cfg(feature = "strategy_test")]
+use indicator::{
+    average_true_range::{SettingAtr, calculate_atr},
+    median_price::calculate_median_price,
+    moving_average_convergence_divergence::{SettingMacd, calculate_macd},
+    supertrend::{SettingSupertrend, calculate_supertrend},
+    williams_fractals::{SettingWf, calculate_wf},
+};
 use indicator::{
     moving_average_convergence_divergence::MacdData,
     supertrend::{SupertrendData, TrendType},
     williams_fractals::WFData,
 };
 use order::Position;
+#[cfg(feature = "strategy_test")]
+use order::{AccountStatus, EntryProtectionOrder, Positions, check_position, open_position};
 use rust_decimal::Decimal;
 use rust_decimal::prelude::FromPrimitive;
 use uuid::Uuid;
@@ -66,8 +78,8 @@ pub fn find_entry_macd(
     macd_data: &[MacdData],
     supertrend_data: &[SupertrendData],
     fractal_data: &[WFData],
-    latest_entry: &Option<Position>,
-    setting: EntryProtectionMacd,
+    first_entry: &Option<Position>,
+    setting: &EntryProtectionMacd,
 ) -> Result<Vec<Position>, MacdError> {
     if chart_data.is_empty()
         || macd_data.is_empty()
@@ -87,86 +99,85 @@ pub fn find_entry_macd(
     let zero_line: f64 = 0.0;
 
     let last_candle: &Kline = chart_data.last().ok_or(MacdError::CalculationError)?;
-    let last_candle_open = match rust_decimal::Decimal::from_f64_retain(last_candle.open) {
-        Some(price) => price,
-        None => return Err(MacdError::CalculationError),
-    };
-    let create_position = |direction: Direction, analyzed_candle: &Kline| -> Position {
-        let mut entry: Position = Position::default();
-        entry.id = Uuid::new_v4().to_string();
-        // entry.symbol = String::from("");
-        entry.direction = direction;
-        entry.order_type = OrderType::Market;
-        entry.status = PositionResult::Pending;
-        // entry.leverage = 0;
-        // entry.quantity = dec!(0.0);
-        entry.entry_price = last_candle_open;
-        // entry.tp_price = dec!(0.0);
-        // entry.sl_price = dec!(0.0);
-        entry.exit_price = None;
-        // entry.fees = order::TradeFees {
-        //     entry_fee: dec!(0.0),
-        //     exit_fee: dec!(0.0),
-        //     funding_fee: dec!(0.0),
-        // };
-        entry.risk_reward_ratio = match (
-            Decimal::from_f64(setting.risk_reward_radio[0]),
-            Decimal::from_f64(setting.risk_reward_radio[1]),
-        ) {
-            (Some(risk), Some(reward)) => [risk, reward],
-            _ => [Decimal::new(10, 1), Decimal::new(10, 1)],
-        };
-        // entry.realized_pnl = dec!(0.0);
-        // entry.unrealized_pnl = dec!(0.0);
-        entry.create_time = last_candle.open_time;
-        entry.open_time = None;
-        entry.close_time = None;
-        entry.entry_candle = Some(last_candle.clone());
-        entry.analyzed_candle = Some(analyzed_candle.clone());
-        entry.exit_candle = None;
-        entry.strategy_name = String::from("S_MACD");
-        entry.position_note = String::from("");
+    let last_candle_open: Decimal = rust_decimal::Decimal::from_f64_retain(last_candle.open)
+        .ok_or(MacdError::CalculationError)?;
+    let create_position =
+        |direction: Direction, analyzed_candle: &Kline, current_idx: usize| -> Position {
+            let mut entry: Position = Position::default();
+            entry.id = Uuid::new_v4().to_string();
+            // entry.symbol = String::from("");
+            entry.direction = direction;
+            entry.order_type = OrderType::Market;
+            entry.status = PositionResult::Pending;
+            // entry.leverage = 0;
+            // entry.quantity = dec!(0.0);
+            entry.entry_price = last_candle_open;
+            // entry.tp_price = dec!(0.0);
+            // entry.sl_price = dec!(0.0);
+            entry.exit_price = None;
+            // entry.fees = order::TradeFees {
+            //     entry_fee: dec!(0.0),
+            //     exit_fee: dec!(0.0),
+            //     funding_fee: dec!(0.0),
+            // };
+            entry.risk_reward_ratio = match (
+                Decimal::from_f64(setting.risk_reward_radio[0]),
+                Decimal::from_f64(setting.risk_reward_radio[1]),
+            ) {
+                (Some(risk), Some(reward)) => [risk, reward],
+                _ => [Decimal::new(10, 1), Decimal::new(10, 1)],
+            };
+            // entry.realized_pnl = dec!(0.0);
+            // entry.unrealized_pnl = dec!(0.0);
+            entry.create_time = last_candle.open_time;
+            entry.open_time = None;
+            entry.close_time = None;
+            entry.entry_candle = Some(last_candle.clone());
+            entry.analyzed_candle = Some(analyzed_candle.clone());
+            entry.exit_candle = None;
+            entry.strategy_name = String::from("S_MACD");
+            entry.position_note = String::from("");
 
-        // SL Price
-        for (sl_index, sl_point) in fractal_data.iter().enumerate().rev() {
-            match entry.direction {
-                Direction::Long => {
-                    if sl_point.fractal_low {
-                        entry.sl_price = Decimal::from_f64(chart_data[sl_index].low);
-                        break;
+            // SL Price
+            for sl_index in (0..=current_idx).rev() {
+                let sl_point = &fractal_data[sl_index];
+                match entry.direction {
+                    Direction::Long => {
+                        if sl_point.fractal_low {
+                            entry.sl_price = Decimal::from_f64(chart_data[sl_index].low);
+                            break;
+                        }
                     }
-                }
-                Direction::Short => {
-                    if sl_point.fractal_low {
-                        entry.sl_price = Decimal::from_f64(chart_data[sl_index].low);
-                        break;
+                    Direction::Short => {
+                        if sl_point.fractal_low {
+                            entry.sl_price = Decimal::from_f64(chart_data[sl_index].high);
+                            break;
+                        }
                     }
                 }
             }
-        }
 
-        // TP Price
-        entry.tp_price = if let Some(sl_price) = entry.sl_price {
-            match entry.direction {
-                Direction::Long => Some(
-                    entry.entry_price
-                        + ((entry.entry_price - sl_price) * entry.risk_reward_ratio[1]),
-                ),
-                Direction::Short => {
-                    Some(sl_price - ((sl_price - entry.entry_price) * entry.risk_reward_ratio[1]))
+            // TP Price
+            entry.tp_price = if let Some(sl_price) = entry.sl_price {
+                let risk_amount: Decimal = (entry.entry_price - sl_price).abs();
+
+                match entry.direction {
+                    Direction::Long => {
+                        Some(entry.entry_price + (risk_amount * entry.risk_reward_ratio[1]))
+                    }
+                    Direction::Short => Some(sl_price - (risk_amount * entry.risk_reward_ratio[1])),
                 }
-            }
-        } else {
-            None
-        };
+            } else {
+                None
+            };
 
-        entry
-    };
+            entry
+        };
 
     let mut blocked_by_trend_protection: bool = false;
     let mut blocked_by_side_protection: bool = false;
     let mut blocked_by_zero_line_tolerance_protection: bool = false;
-    for i in 1..chart_data.len() {
+    for i in (1..chart_data.len()).rev() {
         let prev = &macd_data[i - 1];
         let curr = &macd_data[i];
 
@@ -236,10 +247,20 @@ pub fn find_entry_macd(
             }
         }
 
-        let entry: Position = create_position(entry_direction, &chart_data[i]);
+        let entry: Position = create_position(entry_direction, &chart_data[i], i);
 
-        if let Some(break_entry) = latest_entry {
-            if break_entry.analyzed_candle == entry.analyzed_candle
+        if let Some(break_entry) = first_entry {
+            if let (Some(break_analyzed_candle), Some(entry_analyzed_candle)) =
+                (break_entry.analyzed_candle, entry.analyzed_candle)
+            {
+                if break_analyzed_candle.open_time == entry_analyzed_candle.open_time
+                    && break_analyzed_candle.close_time == entry_analyzed_candle.close_time
+                    && break_entry.direction == entry.direction
+                    && break_entry.strategy_name == entry.strategy_name
+                {
+                    break;
+                }
+            } else if break_entry.open_time == entry.open_time
                 && break_entry.direction == entry.direction
                 && break_entry.strategy_name == entry.strategy_name
             {
@@ -267,4 +288,208 @@ pub fn find_entry_macd(
     }
 
     return Ok(new_entries);
+}
+
+#[cfg(feature = "strategy_test")]
+pub fn backtest_macd(
+    chart_data: &[Kline],
+    setting_wf: &SettingWf,
+    setting_atr: &SettingAtr,
+    setting_supertrend: &SettingSupertrend,
+    setting_imacd: &SettingMacd,
+    setting_macd: &EntryProtectionMacd,
+    setting_order: &EntryProtectionOrder,
+    account_status: &AccountStatus,
+) -> Result<Positions, MacdError> {
+    if chart_data.is_empty() {
+        return Err(MacdError::EmptyData);
+    }
+
+    let mut bactest_chart_data: Vec<Kline> = Vec::new();
+    let mut positions: Positions = Positions {
+        active_positions: VecDeque::new(),
+        deactive_positions: VecDeque::new(),
+    };
+
+    let mut first_entry: Option<Position> = None;
+    for (i, new_candle) in chart_data.iter().enumerate() {
+        bactest_chart_data.push(*new_candle);
+
+        // Print Status
+        println!(
+            "{}) Open Time: {}, Open: {}, High: {}, Low: {}, Close: {}, Close Time: {}",
+            i,
+            bactest_chart_data[i].open_time,
+            bactest_chart_data[i].open,
+            bactest_chart_data[i].high,
+            bactest_chart_data[i].low,
+            bactest_chart_data[i].close,
+            bactest_chart_data[i].close_time,
+        );
+
+        // Custom Chart Data
+        let chart_data_close: Vec<f64> = bactest_chart_data.iter().map(|c| c.close).collect();
+        let chart_data_high: Vec<f64> = bactest_chart_data.iter().map(|c| c.high).collect();
+        let chart_data_low: Vec<f64> = bactest_chart_data.iter().map(|c| c.low).collect();
+
+        // Indicator
+        let median_price_data: Vec<f64> =
+            match calculate_median_price(&chart_data_high, &chart_data_low) {
+                Ok(median_price) => median_price,
+                Err(e) => match e {
+                    indicator::indicator_error::IndicatorError::EmptyData => {
+                        return Err(MacdError::EmptyData);
+                    }
+                    indicator::indicator_error::IndicatorError::DifferentDataLength => {
+                        return Err(MacdError::DifferentDataLength);
+                    }
+                    indicator::indicator_error::IndicatorError::ImproperDataLength => continue,
+                    indicator::indicator_error::IndicatorError::ImproperSetting => {
+                        return Err(MacdError::ImproperSetting);
+                    }
+                },
+            };
+
+        let atr_data: Vec<f64> = match calculate_atr(
+            &chart_data_close,
+            &chart_data_high,
+            &chart_data_low,
+            &setting_atr,
+        ) {
+            Ok(atr) => atr,
+            Err(e) => match e {
+                indicator::indicator_error::IndicatorError::EmptyData => {
+                    return Err(MacdError::EmptyData);
+                }
+                indicator::indicator_error::IndicatorError::DifferentDataLength => {
+                    return Err(MacdError::DifferentDataLength);
+                }
+                indicator::indicator_error::IndicatorError::ImproperDataLength => continue,
+                indicator::indicator_error::IndicatorError::ImproperSetting => {
+                    return Err(MacdError::ImproperSetting);
+                }
+            },
+        };
+
+        let supertrend_data: Vec<SupertrendData> = match calculate_supertrend(
+            &chart_data_close,
+            &median_price_data,
+            &atr_data,
+            &setting_supertrend,
+        ) {
+            Ok(supertrend) => supertrend,
+            Err(e) => match e {
+                indicator::indicator_error::IndicatorError::EmptyData => {
+                    return Err(MacdError::EmptyData);
+                }
+                indicator::indicator_error::IndicatorError::DifferentDataLength => {
+                    return Err(MacdError::DifferentDataLength);
+                }
+                indicator::indicator_error::IndicatorError::ImproperDataLength => continue,
+                indicator::indicator_error::IndicatorError::ImproperSetting => {
+                    return Err(MacdError::ImproperSetting);
+                }
+            },
+        };
+
+        let macd_data: Vec<MacdData> = match calculate_macd(&chart_data_close, &setting_imacd) {
+            Ok(macd) => macd,
+            Err(e) => match e {
+                indicator::indicator_error::IndicatorError::EmptyData => {
+                    return Err(MacdError::EmptyData);
+                }
+                indicator::indicator_error::IndicatorError::DifferentDataLength => {
+                    return Err(MacdError::DifferentDataLength);
+                }
+                indicator::indicator_error::IndicatorError::ImproperDataLength => continue,
+                indicator::indicator_error::IndicatorError::ImproperSetting => {
+                    return Err(MacdError::ImproperSetting);
+                }
+            },
+        };
+
+        let fractal_data: Vec<WFData> =
+            match calculate_wf(&chart_data_high, &chart_data_low, &setting_wf) {
+                Ok(fractal) => fractal,
+                Err(e) => match e {
+                    indicator::indicator_error::IndicatorError::EmptyData => {
+                        return Err(MacdError::EmptyData);
+                    }
+                    indicator::indicator_error::IndicatorError::DifferentDataLength => {
+                        return Err(MacdError::DifferentDataLength);
+                    }
+                    indicator::indicator_error::IndicatorError::ImproperDataLength => continue,
+                    indicator::indicator_error::IndicatorError::ImproperSetting => {
+                        return Err(MacdError::ImproperSetting);
+                    }
+                },
+            };
+
+        // Find New Entry
+        let mut new_entry = match find_entry_macd(
+            &bactest_chart_data,
+            &macd_data,
+            &supertrend_data,
+            &fractal_data,
+            &first_entry,
+            &setting_macd,
+        ) {
+            Ok(entry) => entry,
+            Err(e) => match e {
+                MacdError::EmptyData => return Err(e),
+                MacdError::DifferentDataLength => return Err(e),
+                MacdError::ImproperSetting => return Err(e),
+                MacdError::NoEntry => continue,
+                MacdError::BlockedByProtection => continue,
+                MacdError::BlockedByTrendProtection => continue,
+                MacdError::BlockedBySideProtection => continue,
+                MacdError::BlockedByZeroLineToleranceProtection => continue,
+                MacdError::CalculationError => continue,
+            },
+        };
+
+        if let Some(entry) = new_entry.first().cloned() {
+            if first_entry.is_none() {
+                first_entry = Some(entry);
+                continue;
+            }
+            first_entry = Some(entry);
+        }
+
+        for entry in new_entry.iter_mut() {
+            entry.symbol = String::from("backtest_data");
+            entry.exchange = common::Exchange::PaperTrading;
+            println!("New Entrys Found");
+        }
+
+        if let Some(new_positions) = match open_position(
+            &bactest_chart_data,
+            &new_entry,
+            &setting_order,
+            &account_status,
+        ) {
+            Ok(position) => Some(VecDeque::from(position)),
+            Err(e) => match e {
+                order::PositionError::EmptyData => None,
+                order::PositionError::ImproperData => continue,
+                order::PositionError::ImproperSetting => return Err(MacdError::ImproperSetting),
+                order::PositionError::NoEntry => None,
+            },
+        } {
+            positions.active_positions = new_positions;
+        }
+
+        // Check Position
+        match check_position(&mut positions, &bactest_chart_data) {
+            Ok(_) => {}
+            Err(e) => match e {
+                order::PositionError::EmptyData => {}
+                order::PositionError::ImproperData => return Err(MacdError::CalculationError),
+                order::PositionError::ImproperSetting => return Err(MacdError::ImproperSetting),
+                order::PositionError::NoEntry => {}
+            },
+        }
+    }
+
+    return Ok(positions);
 }

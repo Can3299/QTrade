@@ -5,6 +5,10 @@ edition.workspace = true
 description.workspace = true
 authors.workspace = true
 
+[features]
+default = ["strategy_test"]
+strategy_test = []
+
 [dependencies]
 common = { path = "../../../exchange/common" }
 order = { path = "../../../order" }

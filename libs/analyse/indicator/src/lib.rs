@@ -1,5 +1,5 @@
-mod indicator_error;
-// pub use error::error;
+pub mod indicator_error;
+// pub use indicator_error::indicator_error;
 
 #[cfg(feature = "median_price")]
 pub mod median_price;

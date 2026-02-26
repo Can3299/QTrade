@@ -20,7 +20,7 @@ pub fn calculate_supertrend(
     candle_data: &[f64],
     median_price_data: &[f64],
     atr_data: &[f64],
-    setting: SettingSupertrend,
+    setting: &SettingSupertrend,
 ) -> Result<Vec<SupertrendData>, IndicatorError> {
     if candle_data.is_empty() || median_price_data.is_empty() || atr_data.is_empty() {
         return Err(IndicatorError::EmptyData);

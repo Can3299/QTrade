@@ -4,7 +4,10 @@ pub struct SettingEma {
     pub period: usize,
 }
 
-pub fn calculate_ema(candle_data: &[f64], setting: SettingEma) -> Result<Vec<f64>, IndicatorError> {
+pub fn calculate_ema(
+    candle_data: &[f64],
+    setting: &SettingEma,
+) -> Result<Vec<f64>, IndicatorError> {
     if candle_data.is_empty() {
         return Err(IndicatorError::EmptyData);
     }

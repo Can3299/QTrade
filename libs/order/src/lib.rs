@@ -187,7 +187,7 @@ pub fn open_position(
             }
 
             if p.status != PositionResult::Pending {
-                found_improper_data = true;
+                // found_improper_data = true;
                 continue;
             }
 
@@ -197,8 +197,7 @@ pub fn open_position(
                     RiskCalculationUnit::Margin => account_info.margin,
                 };
 
-                // 0.5 / 100 = 0.005
-                let risk_percentage: Decimal = Decimal::new(5, 3);
+                let risk_percentage: Decimal = Decimal::new(5, 3);  // 0.05
 
                 if let Some(sl_price) = entry.sl_price {
                     let price_diff: Decimal = (entry.entry_price - sl_price).abs();
@@ -268,7 +267,6 @@ pub fn open_position(
 
             if let Some(past_entry_len) = setting.past_entry_protection {
                 if let Some(analyzed_candle) = &p.analyzed_candle {
-                    // saturating_sub ile dizinin dışına çıkma (panic) ihtimali yok edildi
                     let start_index = chart_data.len().saturating_sub(past_entry_len);
                     if !chart_data[start_index..].contains(analyzed_candle) {
                         found_improper_data = true;

@@ -4,7 +4,10 @@ pub struct SettingRma {
     pub period: usize,
 }
 
-pub fn calculate_rma(candle_data: &[f64], setting: SettingRma) -> Result<Vec<f64>, IndicatorError> {
+pub fn calculate_rma(
+    candle_data: &[f64],
+    setting: &SettingRma,
+) -> Result<Vec<f64>, IndicatorError> {
     if candle_data.is_empty() {
         return Err(IndicatorError::EmptyData);
     }

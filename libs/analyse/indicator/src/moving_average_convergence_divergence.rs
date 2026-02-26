@@ -15,7 +15,7 @@ pub struct SettingMacd {
 
 pub fn calculate_macd(
     candle_data: &[f64],
-    setting: SettingMacd,
+    setting: &SettingMacd,
 ) -> Result<Vec<MacdData>, IndicatorError> {
     if candle_data.is_empty() {
         return Err(IndicatorError::EmptyData);
@@ -35,7 +35,7 @@ pub fn calculate_macd(
 
     let ema_fast: Vec<f64> = match calculate_ema(
         candle_data,
-        SettingEma {
+        &SettingEma {
             period: setting.fast_length,
         },
     ) {
@@ -44,7 +44,7 @@ pub fn calculate_macd(
     };
     let ema_slow: Vec<f64> = match calculate_ema(
         candle_data,
-        SettingEma {
+        &SettingEma {
             period: setting.slow_length,
         },
     ) {
@@ -62,7 +62,7 @@ pub fn calculate_macd(
     // Signal Line
     signal_line = match calculate_ema(
         &macd_line,
-        SettingEma {
+        &SettingEma {
             period: setting.signal_smooth,
         },
     ) {

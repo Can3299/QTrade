@@ -12,12 +12,12 @@ pub fn calculate_tr(
         return Err(IndicatorError::DifferentDataLength);
     }
 
-    let mut true_range: Vec<f64> = Vec::with_capacity(candle_close.len());
+    let mut tr: Vec<f64> = Vec::with_capacity(candle_close.len());
 
     // First candle
-    true_range.push(candle_high[0] - candle_low[0]);
+    tr.push(candle_high[0] - candle_low[0]);
 
-    true_range.extend(
+    tr.extend(
         candle_high
             .iter()
             .skip(1)
@@ -32,5 +32,5 @@ pub fn calculate_tr(
             }),
     );
 
-    return Ok(true_range);
+    return Ok(tr);
 }

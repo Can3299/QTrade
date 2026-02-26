@@ -25,7 +25,7 @@ pub fn calculate_atr(
     candle_close: &[f64],
     candle_high: &[f64],
     candle_low: &[f64],
-    setting: SettingAtr,
+    setting: &SettingAtr,
 ) -> Result<Vec<f64>, IndicatorError> {
     if candle_close.is_empty() || candle_high.is_empty() || candle_low.is_empty() {
         return Err(IndicatorError::EmptyData);
@@ -50,7 +50,7 @@ pub fn calculate_atr(
         SmoothEngine::SMA => {
             average_true_range = match calculate_sma(
                 &true_range,
-                SettingSma {
+                &SettingSma {
                     period: setting.period,
                 },
             ) {
@@ -61,7 +61,7 @@ pub fn calculate_atr(
         SmoothEngine::SMMA => {
             average_true_range = match calculate_smma(
                 &true_range,
-                SettingSmma {
+                &SettingSmma {
                     period: setting.period,
                 },
             ) {
@@ -72,7 +72,7 @@ pub fn calculate_atr(
         SmoothEngine::EMA => {
             average_true_range = match calculate_ema(
                 &true_range,
-                SettingEma {
+                &SettingEma {
                     period: setting.period,
                 },
             ) {
@@ -83,7 +83,7 @@ pub fn calculate_atr(
         SmoothEngine::RMA => {
             average_true_range = match calculate_rma(
                 &true_range,
-                SettingRma {
+                &SettingRma {
                     period: setting.period,
                 },
             ) {
@@ -94,7 +94,7 @@ pub fn calculate_atr(
         SmoothEngine::WMA => {
             average_true_range = match calculate_wma(
                 &true_range,
-                SettingWma {
+                &SettingWma {
                     period: setting.period,
                 },
             ) {
