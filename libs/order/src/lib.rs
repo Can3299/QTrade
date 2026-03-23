@@ -2,8 +2,8 @@ use std::fmt;
 use std::{collections::VecDeque, error::Error};
 
 use common::{Direction, Exchange, Kline, OrderType, PositionResult};
-use rust_decimal::Decimal;
 use rust_decimal::prelude::FromPrimitive;
+use rust_decimal::{Decimal, dec};
 use uuid::Uuid;
 
 #[derive(Debug)]
@@ -111,17 +111,6 @@ pub struct AccountStatus {
     pub risk_calculation_unit: RiskCalculationUnit,
 }
 
-pub struct EntryProtectionOrder {
-    pub use_protection_rules: bool,
-    pub check_input_entry: bool,
-    pub check_position: bool,
-    pub block_non_tp_entry: bool,
-    pub block_non_sl_entry: bool,
-    pub suitable_position_direction: Option<[Direction; 2]>,
-    pub same_entry_check_type: Option<Vec<SameEntryCheckType>>,
-    pub past_entry_protection: Option<usize>,
-}
-
 fn is_same_entry(p: &Position, check_pos: &Position, check_types: &[SameEntryCheckType]) -> bool {
     // all: Stop at the first false
     check_types.iter().all(|check| match check {
@@ -159,6 +148,17 @@ fn is_same_entry(p: &Position, check_pos: &Position, check_types: &[SameEntryChe
     })
 }
 
+pub struct EntryProtectionOrder {
+    pub use_protection_rules: bool,
+    pub check_input_entry: bool,
+    pub check_position: bool,
+    pub block_non_tp_entry: bool,
+    pub block_non_sl_entry: bool,
+    pub suitable_position_direction: Option<[Direction; 2]>,
+    pub same_entry_check: Option<Vec<SameEntryCheckType>>,
+    pub past_entry_protection: Option<usize>,
+}
+
 pub fn open_position(
     chart_data: &[Kline],
     new_entry: &[Position],
@@ -175,7 +175,7 @@ pub fn open_position(
     // Check Input Entry
     if setting.use_protection_rules && setting.check_input_entry {
         for entry in new_entry {
-            let mut p = entry.clone();
+            let mut p: Position = entry.clone();
 
             if p.id.is_empty() {
                 p.id = Uuid::new_v4().to_string();
@@ -191,20 +191,22 @@ pub fn open_position(
                 continue;
             }
 
-            if entry.quantity != Position::default().quantity {
-                let risk_calculation_unit = match account_info.risk_calculation_unit {
+            if entry.quantity != Position::default().quantity
+                && account_info.quantity_step_size > Decimal::ZERO
+            {
+                let risk_calculation_unit: Decimal = match account_info.risk_calculation_unit {
                     RiskCalculationUnit::Balance => account_info.balance,
                     RiskCalculationUnit::Margin => account_info.margin,
                 };
 
-                let risk_percentage: Decimal = Decimal::new(5, 3);  // 0.05
+                let risk_percentage: Decimal = dec!(0.05);
 
                 if let Some(sl_price) = entry.sl_price {
                     let price_diff: Decimal = (entry.entry_price - sl_price).abs();
 
                     // Zero-division
                     if !price_diff.is_zero() {
-                        let raw_quantity = (risk_calculation_unit * risk_percentage) / price_diff;
+                        let raw_quantity: Decimal = (risk_calculation_unit * risk_percentage) / price_diff;
 
                         if !account_info.quantity_step_size.is_zero() {
                             p.quantity = (raw_quantity / account_info.quantity_step_size).floor()
@@ -216,7 +218,9 @@ pub fn open_position(
                 }
             }
 
-            if entry.risk_reward_ratio == Position::default().risk_reward_ratio {}
+            if entry.risk_reward_ratio == Position::default().risk_reward_ratio {
+                // Add
+            }
 
             opened_positions.push(p);
         }
@@ -248,8 +252,8 @@ pub fn open_position(
             if let (Some(tp), Some(sl)) = (p.tp_price, p.sl_price) {
                 let status: bool;
                 match p.direction {
-                    Direction::Long => status = tp > sl && sl < p.entry_price,
-                    Direction::Short => status = tp < sl && sl > p.entry_price,
+                    Direction::Long => status = p.entry_price < tp && p.entry_price > sl,
+                    Direction::Short => status = p.entry_price > tp && p.entry_price < sl,
                 }
 
                 if !status {
@@ -283,10 +287,10 @@ pub fn open_position(
             true
         });
 
-        if let Some(check_type) = &setting.same_entry_check_type {
+        if let Some(check_type) = &setting.same_entry_check {
             let mut i: usize = 0;
             while i < opened_positions.len() {
-                let mut j = i + 1;
+                let mut j: usize = i + 1;
 
                 while j < opened_positions.len() {
                     if is_same_entry(&opened_positions[i], &opened_positions[j], check_type) {
@@ -361,7 +365,7 @@ pub fn check_position(
 
                 if is_tp || is_sl {
                     position.status = if is_tp && is_sl {
-                        PositionResult::ExitFail
+                        PositionResult::CloseFail
                     } else if is_tp {
                         PositionResult::Tp
                     } else {
@@ -392,4 +396,129 @@ pub fn check_position(
     positions.active_positions = still_active_positions;
 
     return Ok(newly_closed_positions);
+}
+
+#[derive(Default, Debug)]
+pub struct PositionsStatus {
+    pub number_of_positions: usize,
+    pub number_of_active_positions: usize,
+    pub number_of_deactive_positions: usize,
+
+    pub total_quantity: Decimal,
+    pub total_profit: Decimal,
+    pub total_loss: Decimal,
+    pub total_pending_position: usize,
+    pub total_open_position: usize,
+    pub total_tp_position: usize,
+    pub total_sl_position: usize,
+    pub total_close_position: usize,
+    pub total_fail_position: usize,
+    pub total_openfail_position: usize,
+    pub total_closefail_position: usize,
+    pub total_winrate: Decimal,
+
+    pub one_time_max_quantity: Decimal,
+    pub one_time_max_profit: Decimal,
+    pub one_time_max_loss: Decimal,
+    pub one_time_max_risk_reward_ratio: [Decimal; 2],
+
+    pub one_time_min_quantity: Decimal,
+    pub one_time_min_profit: Decimal,
+    pub one_time_min_loss: Decimal,
+    pub one_time_min_risk_reward_ratio: [Decimal; 2],
+
+    pub average_quantity: Decimal,
+    pub average_profit: Decimal,
+    pub average_loss: Decimal,
+    pub average_risk_reward_ratio: [Decimal; 2],
+}
+pub fn get_positions_status(positions: &Positions) -> PositionsStatus {
+    let mut status: PositionsStatus = PositionsStatus::default();
+
+    status.number_of_active_positions = positions.active_positions.len();
+    status.number_of_deactive_positions = positions.deactive_positions.len();
+    status.number_of_positions =
+        status.number_of_active_positions + status.number_of_deactive_positions;
+
+    if status.number_of_positions == 0 {
+        return status;
+    }
+
+    // Set First Values
+    // {
+    //     let target_position = positions.deactive_positions.front()
+    //         .or_else(|| positions.active_positions.front());
+    //     if let Some(pos) = target_position {
+    //         status.one_time_min_quantity = pos.quantity;
+    //         status.one_time_min_profit = pos.unrealized_pnl;
+    //         status.one_time_min_loss = pos.unrealized_pnl;
+    //         status.one_time_min_risk_reward_ratio = pos.risk_reward_ratio;
+    //     }
+    // }
+
+    let mut total_risk: Decimal = Decimal::ZERO;
+    let mut total_reward: Decimal = Decimal::ZERO;
+    for position in positions
+        .active_positions
+        .iter()
+        .chain(positions.deactive_positions.iter())
+    {
+        let [risk, reward] = position.risk_reward_ratio;
+        let pnl: Decimal = if positions.active_positions.contains(position) {
+            position.unrealized_pnl
+        } else {
+            position.realized_pnl
+        };
+
+        total_risk += risk;
+        total_reward += reward;
+
+        status.total_quantity += position.quantity;
+        if pnl.is_sign_positive() {
+            status.total_profit += pnl;
+            status.one_time_max_profit = status.one_time_max_profit.max(pnl);
+            status.one_time_min_profit = status.one_time_min_profit.min(pnl);
+        } else if pnl.is_sign_negative() {
+            status.total_loss += pnl;
+            status.one_time_max_loss = status.one_time_max_loss.min(pnl);
+            status.one_time_min_loss = status.one_time_min_loss.max(pnl);
+        }
+
+        match position.status {
+            PositionResult::Pending => status.total_pending_position += 1,
+            PositionResult::Open => status.total_open_position += 1,
+            PositionResult::Tp => status.total_tp_position += 1,
+            PositionResult::Sl => status.total_sl_position += 1,
+            PositionResult::Close => status.total_close_position += 1,
+            PositionResult::Fail => status.total_fail_position += 1,
+            PositionResult::OpenFail => status.total_openfail_position += 1,
+            PositionResult::CloseFail => status.total_closefail_position += 1,
+        }
+
+        status.one_time_max_quantity = status.one_time_max_quantity.max(position.quantity);
+        status.one_time_min_quantity = status.one_time_min_quantity.min(position.quantity);
+
+        status.one_time_max_risk_reward_ratio[0] =
+            status.one_time_max_risk_reward_ratio[0].max(risk);
+        status.one_time_max_risk_reward_ratio[1] =
+            status.one_time_max_risk_reward_ratio[1].max(reward);
+        status.one_time_min_risk_reward_ratio[0] =
+            status.one_time_min_risk_reward_ratio[0].min(risk);
+        status.one_time_min_risk_reward_ratio[1] =
+            status.one_time_min_risk_reward_ratio[1].min(reward);
+    }
+
+    // Average
+    if let Some(count) = Decimal::from_usize(status.number_of_positions) {
+        status.average_quantity = status.total_quantity / count;
+        status.average_profit = status.total_profit / count;
+        status.average_loss = status.total_loss / count;
+        status.average_risk_reward_ratio = [total_risk / count, total_reward / count];
+
+        if let Some(count_tp) = Decimal::from_usize(status.total_tp_position) {
+            status.total_winrate = (count_tp / count) * dec!(100.0);
+        }
+    }
+
+    return status;
 }

@@ -6,7 +6,7 @@ description.workspace = true
 authors.workspace = true
 
 [features]
-default = ["strategy_test"]
+default = []
 strategy_test = []
 
 [dependencies]
@@ -14,4 +14,4 @@ common = { path = "../../../exchange/common" }
 order = { path = "../../../order" }
 indicator = { path = "../../indicator", features = ["macd", "supertrend"] }
 uuid = { version = "1.21.0", features = ["v4"] }
-rust_decimal = "1.40.0"
+rust_decimal = { version = "1.40.0", features = ["macros"] }

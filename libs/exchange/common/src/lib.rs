@@ -1,3 +1,5 @@
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -5,6 +7,16 @@ pub enum Exchange {
     #[default]
     PaperTrading,
     Binance,
+}
+impl fmt::Display for Exchange {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let s = match self {
+            Exchange::PaperTrading => "PaperTrading",
+            Exchange::Binance => "Binance",
+        };
+
+        return write!(f, "{}", s);
+    }
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -18,6 +30,21 @@ pub enum OrderType {
     Oco,
     AlgoOrder,
 }
+impl fmt::Display for OrderType {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let s = match self {
+            OrderType::Market => "Market",
+            OrderType::Limit => "Limit",
+            OrderType::StopMarket => "Stop Market",
+            OrderType::StopLimit => "Stop Limit",
+            OrderType::TrailingStop => "Trailing Stop",
+            OrderType::Oco => "OCO",
+            OrderType::AlgoOrder => "Algo Order",
+        };
+
+        return write!(f, "{}", s);
+    }
+}
 
 #[derive(Clone, Copy, Default, PartialEq)]
 pub enum PositionResult {
@@ -28,7 +55,24 @@ pub enum PositionResult {
     Sl,
     Close,
     Fail,
-    ExitFail,
+    OpenFail,
+    CloseFail,
+}
+impl fmt::Display for PositionResult {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let s = match self {
+            PositionResult::Pending => "Pending",
+            PositionResult::Open => "Open",
+            PositionResult::Tp => "Take Profit",
+            PositionResult::Sl => "Stop Loss",
+            PositionResult::Close => "Close",
+            PositionResult::Fail => "Fail",
+            PositionResult::OpenFail => "Open Fail",
+            PositionResult::CloseFail => "Exit Fail",
+        };
+
+        return write!(f, "{}", s);
+    }
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -36,6 +80,16 @@ pub enum Direction {
     #[default]
     Long,
     Short,
+}
+impl fmt::Display for Direction {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let s = match self {
+            Direction::Long => "Long",
+            Direction::Short => "Short",
+        };
+
+        return write!(f, "{}", s);
+    }
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize, PartialEq)]
