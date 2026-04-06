@@ -1,0 +1,8 @@
+[package]
+name = "exit-code"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+authors.workspace = true
+
+[dependencies]

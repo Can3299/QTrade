@@ -1,5 +1,45 @@
+use std::fmt;
 pub mod indicator_error;
 // pub use indicator_error::indicator_error;
+
+pub enum Indicator {
+    MedianPrice,                        // median_price
+    TrueRange,                          // tr
+    WilliamsFractals,                   // wf
+    SimpleMovingAverage,                // sma
+    SmoothedMovingAverage,              // smma
+    ExponentialMovingAverage,           // ema
+    RunningMovingAverage,               // rma
+    WeightedMovingAverage,              // wma
+    AverageTrueRange,                   // atr
+    MovingAverageConvergenceDivergence, // macd
+    Supertrend,                         // supertrend
+}
+impl Indicator {
+    fn as_str(&self) -> &'static str {
+        match self {
+            Indicator::MedianPrice => "Median Price",
+            Indicator::TrueRange => "True Range",
+            Indicator::WilliamsFractals => "Williams Fractals",
+            Indicator::SimpleMovingAverage => "Simple Moving Average",
+            Indicator::SmoothedMovingAverage => "Smoothed Moving Average",
+            Indicator::ExponentialMovingAverage => "Exponential Moving Average",
+            Indicator::RunningMovingAverage => "Running Moving Average",
+            Indicator::WeightedMovingAverage => "Weighted Moving Average",
+            Indicator::AverageTrueRange => "Average True Range",
+            Indicator::MovingAverageConvergenceDivergence => {
+                "Moving Average Convergence Divergence"
+            }
+            Indicator::Supertrend => "Supertrend",
+        }
+    }
+}
+
+impl fmt::Display for Indicator {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        return write!(f, "{}", self.as_str());
+    }
+}
 
 #[cfg(feature = "median_price")]
 pub mod median_price;
