@@ -283,7 +283,8 @@ pub fn find_entry_macd(
         }
     }
 
-    return Ok(new_entries.reverse());
+    new_entries.reverse();
+    return Ok(new_entries);
 }
 
 #[cfg(feature = "strategy_test")]
