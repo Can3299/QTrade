@@ -131,7 +131,7 @@ pub async fn get_binance_klines_spot(
 
     let raw_data: Vec<Vec<serde_json::Value>> = response.json().await?;
 
-    let klines: Result<Vec<Kline>, _> = raw_data.into_iter().map(Kline::try_from).collect();
+    let klines: Result<Vec<Kline>, String> = raw_data.into_iter().map(Kline::try_from).collect();
 
     klines.map_err(BinanceError::Parse)
 }

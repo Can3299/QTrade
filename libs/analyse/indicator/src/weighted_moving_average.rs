@@ -4,7 +4,10 @@ pub struct SettingWma {
     pub period: usize,
 }
 
-pub fn calculate_wma(candle_data: &[f64], setting: &SettingWma) -> Result<Vec<f64>, IndicatorError> {
+pub fn calculate_wma(
+    candle_data: &[f64],
+    setting: &SettingWma,
+) -> Result<Vec<f64>, IndicatorError> {
     if candle_data.is_empty() {
         return Err(IndicatorError::EmptyData);
     }

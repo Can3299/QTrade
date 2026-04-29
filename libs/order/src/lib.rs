@@ -43,10 +43,10 @@ pub enum SameEntryCheckType {
     RiskRerwardRatio,
     CreateTime,
     OpenTime,
-    EnteryCandeOpenTime,
-    EnteryCandeCloseTime,
-    AnalizedCandeOpenTime,
-    AnalizedCandeCloseTime,
+    EnteryCandleOpenTime,
+    EnteryCandleCloseTime,
+    AnalizedCandleOpenTime,
+    AnalizedCandleCloseTime,
     StrategyName,
     PositionReason,
     PositionNote,
@@ -129,19 +129,19 @@ fn is_same_entry(p: &Position, check_pos: &Position, check_types: &[SameEntryChe
         SameEntryCheckType::PositionReason => p.position_reason == check_pos.position_reason,
         SameEntryCheckType::PositionNote => p.position_note == check_pos.position_note,
 
-        SameEntryCheckType::EnteryCandeOpenTime => {
+        SameEntryCheckType::EnteryCandleOpenTime => {
             p.entry_candle.as_ref().map(|c| c.open_time)
                 == check_pos.entry_candle.as_ref().map(|c| c.open_time)
         }
-        SameEntryCheckType::EnteryCandeCloseTime => {
+        SameEntryCheckType::EnteryCandleCloseTime => {
             p.entry_candle.as_ref().map(|c| c.close_time)
                 == check_pos.entry_candle.as_ref().map(|c| c.close_time)
         }
-        SameEntryCheckType::AnalizedCandeOpenTime => {
+        SameEntryCheckType::AnalizedCandleOpenTime => {
             p.analyzed_candle.as_ref().map(|c| c.open_time)
                 == check_pos.analyzed_candle.as_ref().map(|c| c.open_time)
         }
-        SameEntryCheckType::AnalizedCandeCloseTime => {
+        SameEntryCheckType::AnalizedCandleCloseTime => {
             p.analyzed_candle.as_ref().map(|c| c.close_time)
                 == check_pos.analyzed_candle.as_ref().map(|c| c.close_time)
         }
