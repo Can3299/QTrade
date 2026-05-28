@@ -6,7 +6,7 @@ description.workspace = true
 authors.workspace = true
 
 [dependencies]
-rust_decimal = "1.40.0"
+rust_decimal = "1.42.0"
 common = { path = "../exchange/common" }
-uuid = { version = "1.21.0", features = ["v4"] }
+uuid = { version = "1.23.1", features = ["v4"] }
 tracing = "0.1.44"
