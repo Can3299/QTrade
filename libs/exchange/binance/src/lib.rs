@@ -105,9 +105,8 @@ pub async fn get_binance_klines_spot(
     limit: Option<u16>,
     start_time: Option<u64>,
     end_time: Option<u64>,
+    base_url: &str,
 ) -> Result<Vec<Kline>, BinanceError> {
-    const URL: &str = "https://api.binance.com/api/v3/klines";
-
     let mut params = vec![
         ("symbol", symbol.to_uppercase()),
         ("interval", timeframe.to_string()),
@@ -123,7 +122,7 @@ pub async fn get_binance_klines_spot(
     }
 
     let response: reqwest::Response = client
-        .get(URL)
+        .get(base_url)
         .query(&params)
         .send()
         .await?

@@ -191,35 +191,33 @@ pub fn open_position(
                 continue;
             }
 
-            if entry.quantity != Position::default().quantity
-                && account_info.quantity_step_size > Decimal::ZERO
-            {
-                let risk_calculation_unit: Decimal = match account_info.risk_calculation_unit {
-                    RiskCalculationUnit::Balance => account_info.balance,
-                    RiskCalculationUnit::Margin => account_info.margin,
-                };
+            if p.quantity != Position::default().quantity {
+                if p.quantity * p.entry_price > account_info.margin {
+                    if let Some(sl_price) = p.sl_price {
+                        let price_diff: Decimal = (p.entry_price - sl_price).abs();
 
-                let risk_percentage: Decimal = dec!(0.05);
-
-                if let Some(sl_price) = entry.sl_price {
-                    let price_diff: Decimal = (entry.entry_price - sl_price).abs();
-
-                    // Zero-division
-                    if !price_diff.is_zero() {
-                        let raw_quantity: Decimal = (risk_calculation_unit * risk_percentage) / price_diff;
-
-                        if !account_info.quantity_step_size.is_zero() {
-                            p.quantity = (raw_quantity / account_info.quantity_step_size).floor()
-                                * account_info.quantity_step_size;
-                        } else {
-                            p.quantity = raw_quantity;
+                        if price_diff.is_zero() {
+                            continue;
                         }
+
+                        let risk_calculation_unit = match account_info.risk_calculation_unit {
+                            RiskCalculationUnit::Balance => account_info.balance,
+                            RiskCalculationUnit::Margin => account_info.margin,
+                        };
+
+                        p.quantity =
+                            (risk_calculation_unit * p.risk_reward_ratio[0]) / price_diff;
+                    } else {
+                        // No SL
+                        continue;
                     }
                 }
-            }
+                println!("Quantity: {}", p.quantity);
 
-            if entry.risk_reward_ratio == Position::default().risk_reward_ratio {
-                // Add
+                if !account_info.quantity_step_size.is_zero() {
+                    p.quantity = (p.quantity / account_info.quantity_step_size).floor()
+                        * account_info.quantity_step_size;
+                }
             }
 
             opened_positions.push(p);
@@ -280,6 +278,11 @@ pub fn open_position(
             }
 
             if p.quantity == Position::default().quantity {
+                found_improper_data = true;
+                return false;
+            }
+
+            if p.risk_reward_ratio == Position::default().risk_reward_ratio {
                 found_improper_data = true;
                 return false;
             }

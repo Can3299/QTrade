@@ -5,9 +5,10 @@ members = [
     "libs/analyse/strategy/macd",
     "libs/exchange/common",
     "libs/order",
-    "libs/exchange/binance", 
-    "libs/exit-code", 
+    "libs/exchange/binance",
+    "libs/exit-code",
     "libs/analyse/strategy/strategy",
+    "libs/config",
     ]
 resolver = "2"
 

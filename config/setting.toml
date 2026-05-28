@@ -1,0 +1,47 @@
+[binance]
+base_url = "https://api.binance.com/api/v3/klines"
+
+[backtest]
+symbol = "BTCUSDC"
+timeframe = "Min5"
+kline_limit = 1000
+
+[account]
+balance = 100.0
+margin = 100.0
+quantity_step_size = 0.00001
+insufficient_full_margin = true
+risk_calculation_unit = "Balance"
+
+[indicator.wf]
+factor = 1
+
+[indicator.atr]
+period = 14
+smooth_engine = "SMA"
+
+[indicator.supertrend]
+factor = 3.0
+
+[indicator.macd]
+fast_length = 12
+slow_length = 26
+signal_smooth = 9
+
+[order]
+use_protection_rules = true
+check_input_entry = true
+check_position = true
+block_non_tp_entry = true
+block_non_sl_entry = true
+suitable_position_direction = ["Long", "Short"]
+same_entry_check = ["AnalizedCandleOpenTime", "AnalizedCandleCloseTime"]
+past_entry_protection = 4
+
+[strategy.macd]
+risk_reward_radio_percentage = [1.0, 2.0]
+use_protection_rules = true
+protection_candle = "LastCandle"
+trend_protection = false
+side_protection = true
+zero_line_tolerance_protection = 40.0

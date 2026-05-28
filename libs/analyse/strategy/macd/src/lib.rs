@@ -297,6 +297,7 @@ pub fn backtest_macd(
     setting_macd: &EntryProtectionMacd,
     setting_order: &EntryProtectionOrder,
     account_status: &AccountStatus,
+    symbol: &str,
 ) -> Result<Positions, MacdError> {
     if chart_data.is_empty() {
         return Err(MacdError::EmptyData);
@@ -455,7 +456,7 @@ pub fn backtest_macd(
         }
 
         for entry in &mut new_entry {
-            entry.symbol = String::from("backtest_data");
+            entry.symbol = symbol.to_string();
             entry.exchange = common::Exchange::PaperTrading;
             entry.leverage = 0;
             entry.quantity = {
@@ -465,8 +466,12 @@ pub fn backtest_macd(
                 };
 
                 if let Some(entry_sl_price) = entry.sl_price {
-                    (risk_calculation_unit * entry.risk_reward_ratio[0])
-                        / (entry.entry_price - entry_sl_price).abs()
+                    let price_diff = (entry.entry_price - entry_sl_price).abs();
+                    if price_diff.is_zero() {
+                        risk_calculation_unit / entry.entry_price
+                    } else {
+                        (risk_calculation_unit * entry.risk_reward_ratio[0]) / price_diff
+                    }
                 } else {
                     risk_calculation_unit / entry.entry_price
                 }
