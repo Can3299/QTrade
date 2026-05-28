@@ -4,6 +4,7 @@ use std::{collections::VecDeque, error::Error};
 use common::{Direction, Exchange, Kline, OrderType, PositionResult};
 use rust_decimal::prelude::FromPrimitive;
 use rust_decimal::{Decimal, dec};
+use tracing::{debug, instrument, trace, warn};
 use uuid::Uuid;
 
 #[derive(Debug)]
@@ -27,10 +28,12 @@ impl fmt::Display for PositionError {
 }
 impl Error for PositionError {}
 
+#[derive(Debug)]
 pub enum RiskCalculationUnit {
     Balance,
     Margin,
 }
+#[derive(Debug)]
 pub enum SameEntryCheckType {
     Symbol,
     Exchange,
@@ -52,13 +55,13 @@ pub enum SameEntryCheckType {
     PositionNote,
 }
 
-#[derive(Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct PositionFees {
     pub entry_fee: Decimal,
     pub exit_fee: Decimal,
     pub funding_fee: Option<Decimal>,
 }
-#[derive(Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Position {
     // Identifying Information
     pub id: String,
@@ -98,6 +101,7 @@ pub struct Position {
     pub position_note: String,
 }
 
+#[derive(Debug)]
 pub struct Positions {
     pub active_positions: VecDeque<Position>,
     pub deactive_positions: VecDeque<Position>,
@@ -159,6 +163,7 @@ pub struct EntryProtectionOrder {
     pub past_entry_protection: Option<usize>,
 }
 
+#[instrument(level = "debug", skip_all, ret)]
 pub fn open_position(
     chart_data: &[Kline],
     new_entry: &[Position],
@@ -166,11 +171,17 @@ pub fn open_position(
     account_info: &AccountStatus,
 ) -> Result<Vec<Position>, PositionError> {
     if chart_data.is_empty() || new_entry.is_empty() {
+        warn!("Cannot open position: empty chart data or entries");
         return Err(PositionError::EmptyData);
     }
 
     let mut opened_positions: Vec<Position> = Vec::with_capacity(new_entry.len());
     let mut found_improper_data: bool = false;
+
+    trace!(
+        entry_count = new_entry.len(),
+        "Processing input entry checks"
+    );
 
     // Check Input Entry
     if setting.use_protection_rules && setting.check_input_entry {
@@ -182,12 +193,13 @@ pub fn open_position(
             }
 
             if p.symbol.is_empty() {
+                trace!("Skipping entry: empty symbol");
                 found_improper_data = true;
                 continue;
             }
 
             if p.status != PositionResult::Pending {
-                // found_improper_data = true;
+                trace!("Skipping entry: status is not Pending");
                 continue;
             }
 
@@ -197,6 +209,7 @@ pub fn open_position(
                         let price_diff: Decimal = (p.entry_price - sl_price).abs();
 
                         if price_diff.is_zero() {
+                            trace!("Skipping entry: price difference is zero for SL");
                             continue;
                         }
 
@@ -206,12 +219,13 @@ pub fn open_position(
                         };
 
                         p.quantity = (risk_calculation_unit * p.risk_reward_ratio[0]) / price_diff;
+                        trace!(new_quantity = %p.quantity, "Recalculated quantity based on margin");
                     } else {
-                        // No SL
+                        trace!("Skipping entry: no SL price set");
                         continue;
                     }
                 }
-                println!("Quantity: {}", p.quantity);
+                debug!(quantity = %p.quantity, "Calculated position quantity");
 
                 if !account_info.quantity_step_size.is_zero() {
                     p.quantity = (p.quantity / account_info.quantity_step_size).floor()
@@ -223,15 +237,24 @@ pub fn open_position(
         }
 
         if opened_positions.is_empty() {
-            return Err(if found_improper_data {
+            let err = if found_improper_data {
+                warn!("All entries rejected due to improper data");
                 PositionError::ImproperData
             } else {
+                warn!("No entries passed input checks");
                 PositionError::NoEntry
-            });
+            };
+            return Err(err);
         }
     } else {
         opened_positions = new_entry.to_vec();
+        trace!("Protection rules disabled, accepting all entries");
     }
+
+    trace!(
+        candidate_count = opened_positions.len(),
+        "Running position checks"
+    );
 
     // Check Position
     if setting.use_protection_rules && setting.check_position {
@@ -260,19 +283,21 @@ pub fn open_position(
             }
 
             if let Some(suitable_directions) = &setting.suitable_position_direction
-                && !suitable_directions.contains(&p.direction) {
+                && !suitable_directions.contains(&p.direction)
+            {
+                found_improper_data = true;
+                return false;
+            }
+
+            if let Some(past_entry_len) = setting.past_entry_protection
+                && let Some(analyzed_candle) = &p.analyzed_candle
+            {
+                let start_index = chart_data.len().saturating_sub(past_entry_len);
+                if !chart_data[start_index..].contains(analyzed_candle) {
                     found_improper_data = true;
                     return false;
                 }
-
-            if let Some(past_entry_len) = setting.past_entry_protection
-                && let Some(analyzed_candle) = &p.analyzed_candle {
-                    let start_index = chart_data.len().saturating_sub(past_entry_len);
-                    if !chart_data[start_index..].contains(analyzed_candle) {
-                        found_improper_data = true;
-                        return false;
-                    }
-                }
+            }
 
             if p.quantity == Position::default().quantity {
                 found_improper_data = true;
@@ -288,6 +313,10 @@ pub fn open_position(
         });
 
         if let Some(check_type) = &setting.same_entry_check {
+            trace!(
+                check_type_count = check_type.len(),
+                "Running duplicate entry check"
+            );
             let mut i: usize = 0;
             while i < opened_positions.len() {
                 let mut j: usize = i + 1;
@@ -306,24 +335,38 @@ pub fn open_position(
         }
 
         if opened_positions.is_empty() {
-            return Err(if found_improper_data {
+            let err = if found_improper_data {
+                warn!("All positions rejected during position checks");
                 PositionError::ImproperData
             } else {
+                warn!("No positions passed position checks");
                 PositionError::NoEntry
-            });
+            };
+            return Err(err);
         }
     }
 
+    debug!(
+        final_count = opened_positions.len(),
+        "Positions opened successfully"
+    );
     Ok(opened_positions)
 }
 
+#[instrument(level = "debug", skip_all, ret)]
 pub fn check_position(
     positions: &mut Positions,
     chart_data: &[Kline],
 ) -> Result<Vec<Position>, PositionError> {
     if chart_data.is_empty() || positions.active_positions.is_empty() {
+        trace!("No active positions to check");
         return Err(PositionError::EmptyData);
     }
+
+    trace!(
+        active_count = positions.active_positions.len(),
+        "Checking active positions"
+    );
 
     let mut newly_closed_positions: Vec<Position> = Vec::new();
     let mut still_active_positions: VecDeque<Position> =
@@ -364,7 +407,7 @@ pub fn check_position(
                 };
 
                 if is_tp || is_sl {
-                    position.status = if is_tp && is_sl {
+                    let result = if is_tp && is_sl {
                         PositionResult::CloseFail
                     } else if is_tp {
                         PositionResult::Tp
@@ -372,6 +415,16 @@ pub fn check_position(
                         PositionResult::Sl
                     };
 
+                    trace!(
+                        position_id = %position.id,
+                        ?result,
+                        entry_price = %position.entry_price,
+                        exit_price = %candle_close,
+                        pnl = %position.unrealized_pnl,
+                        "Position closed"
+                    );
+
+                    position.status = result;
                     position.close_time = Some(candle.close_time);
                     position.exit_price = Some(candle_close);
                     position.exit_candle = Some(*candle);
@@ -394,6 +447,13 @@ pub fn check_position(
     }
 
     positions.active_positions = still_active_positions;
+
+    if !newly_closed_positions.is_empty() {
+        debug!(
+            closed_count = newly_closed_positions.len(),
+            "Positions checked and closed"
+        );
+    }
 
     Ok(newly_closed_positions)
 }

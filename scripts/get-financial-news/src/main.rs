@@ -3,7 +3,7 @@ use std::env;
 use std::process::ExitCode;
 
 use tracing_subscriber;
-use tracing::{Level, debug, error, info, level_filters::LevelFilter, trace, warn};
+use tracing::{debug, error, info, level_filters::LevelFilter, trace, warn};
 use rand::{RngExt, rngs::ThreadRng};
 use reqwest::{
     Client, Error,
@@ -154,7 +154,7 @@ async fn main() -> ExitCode {
                 "-ND" | "--news-date" => {
                     if let Some(next_arg) = next_arg {
                         if next_arg.starts_with("-") {
-                            error!("Failed to get \"News Date\" from the paramters");
+                            error!(param = "News Date", "Failed to get parameter value");
                             operation_succesful = false;
                         } else {
                             if let Ok(num) = next_arg.parse::<u8>() {
@@ -162,14 +162,14 @@ async fn main() -> ExitCode {
                                 temp_news_date = Some(NewsDate::Period(num));
 
                                 if args[i + 2].starts_with("-") {
-                                    error!("Failed to get \"News Date Enum\" from the paramters");
+                                    error!(param = "News Date Enum", "Failed to get parameter value");
                                     operation_succesful = false;
                                 } else {
                                     match time_arg.to_lowercase().as_str() {
                                         "past" => temp_news_date = Some(NewsDate::Specific(NewsType::Past)),
                                         "future" => temp_news_date = Some(NewsDate::Specific(NewsType::Future)),
                                         _ => {
-                                            error!("No suitable enum found for \"News Date\" from the parameters");
+                                            error!(value = ?time_arg, param = "News Date", "No suitable enum found for parameter");
                                             operation_succesful = false;
                                         }
                                     }
@@ -180,7 +180,7 @@ async fn main() -> ExitCode {
                                     "today" => temp_news_date = Some(NewsDate::Simple(NearDay::Today)),
                                     "Tomorrow" => temp_news_date = Some(NewsDate::Simple(NearDay::Tomorrow)),
                                     _ => {
-                                        error!("No suitable enum found for \"News Date\" from the parameters");
+                                        error!(value = ?next_arg, param = "News Date", "No suitable enum found for parameter");
                                         operation_succesful = false;
                                     }
                                 }
@@ -189,14 +189,14 @@ async fn main() -> ExitCode {
                             i += 1;
                         }
                     } else {
-                        error!("Failed to get \"Next Argument\" for parameter");
+                        error!("Failed to get next argument for parameter");
                         operation_succesful = false;
                     }
                 }
                 "-NT" | "--news-type" => {
                     if let Some(next_arg) = next_arg {
                         if next_arg.starts_with("-") {
-                            error!("Failed to get \"News Type\" from the paramters");
+                            error!(param = "News Type", "Failed to get parameter value");
                             operation_succesful = false;
                         } else {
                             match next_arg.to_lowercase().as_str() {
@@ -204,7 +204,7 @@ async fn main() -> ExitCode {
                                 "future" => news_type = NewsType::Future,
                                 "all" => news_type = NewsType::All,
                                 _ => {
-                                    error!("No suitable enum found for \"News Type\" from the parameters");
+                                    error!(value = ?next_arg, param = "News Type", "No suitable enum found for parameter");
                                     operation_succesful = false;
                                 }
                             }
@@ -212,14 +212,14 @@ async fn main() -> ExitCode {
                             i += 1;
                         }
                     } else {
-                        error!("Failed to get \"Next Argument\" for parameter");
+                        error!("Failed to get next argument for parameter");
                         operation_succesful = false;
                     }
                 }
                 "--min-news-impact" => {
                     if let Some(next_arg) = next_arg {
                         if next_arg.starts_with("-") {
-                            error!("Failed to get \"Min News Impact\" from the paramters");
+                            error!(param = "Min News Impact", "Failed to get parameter value");
                             operation_succesful = false;
                         } else {
                             match next_arg.to_lowercase().as_str() {
@@ -229,7 +229,7 @@ async fn main() -> ExitCode {
                                 "highimpact" => min_news_impact = NewsImpact::HighImpact,
 
                                 _ => {
-                                    error!("No suitable enum found for \"Min News Impact\" from the parameters");
+                                    error!(value = ?next_arg, param = "Min News Impact", "No suitable enum found for parameter");
                                     operation_succesful = false;
                                 }
                             }
@@ -237,14 +237,14 @@ async fn main() -> ExitCode {
                             i += 1;
                         }
                     } else {
-                        error!("Failed to get \"Next Argument\" for parameter");
+                        error!("Failed to get next argument for parameter");
                         operation_succesful = false;
                     }
                 }
                 "--output-format" => {
                     if let Some(next_arg) = next_arg {
                         if next_arg.starts_with("-") {
-                            error!("Failed to get \"Output Format\" from the paramters");
+                            error!(param = "Output Format", "Failed to get parameter value");
                             operation_succesful = false;
                         } else {
                             match next_arg.to_lowercase().as_str() {
@@ -253,7 +253,7 @@ async fn main() -> ExitCode {
                                 "jsnormal" => return_format = ReturnFormat::JsNormal,
                                 "jspretty" => return_format = ReturnFormat::JsPretty,
                                 _ => {
-                                    error!("No suitable enum found for \"Output Format\" from the parameters");
+                                    error!(value = ?next_arg, param = "Output Format", "No suitable enum found for parameter");
                                     operation_succesful = false;
                                 }
                             }
@@ -261,7 +261,7 @@ async fn main() -> ExitCode {
                             i += 1;
                         }
                     } else {
-                        error!("Failed to get \"Next Argument\" for parameter");
+                        error!("Failed to get next argument for parameter");
                         operation_succesful = false;
                     }
 
@@ -270,7 +270,7 @@ async fn main() -> ExitCode {
                     println!("{}", help_page);
                 }
                 _ => {
-                    warn!("Unknown parameter: {}", arg);
+                    warn!(?arg, "Unknown parameter");
                 }
 
             }
@@ -288,7 +288,7 @@ async fn main() -> ExitCode {
         } else {
             if !args.iter().any(|arg| arg == "-h" || arg == "--help") {
                 news_date = temp_news_date.unwrap_or_else(|| {
-                    error!("Failed to get \"News Date\" from the paramters");
+                    error!(param = "News Date", "Required parameter not provided");
                     if !args.iter().any(|arg| arg == "-h" || arg == "--help") {
                         print!("{}", help_page);
                     }
@@ -331,7 +331,7 @@ async fn main() -> ExitCode {
                 let current_month_short = month_list.get(month_idx).unwrap_or(&"unknown");
 
                 financial_news_url = format!("{}{}{}.{}", financial_news_base_url, current_month_short, target_date.day(), target_date.year());
-                info!(financial_news_url);
+                info!(%financial_news_url, "Fetching financial news");
             }
             _ => {
                 let period: u8 = match news_date {
@@ -462,7 +462,7 @@ async fn main() -> ExitCode {
             let js_string: String = match serde_json::to_string(&events) {
                 Ok(js) => js,
                 Err(e) => {
-                    error!("The data can not be converted to JSON: {}", e);
+                    error!(?e, "Failed to serialize data to JSON");
                     std::process::exit(2);
                 }
             };
@@ -472,7 +472,7 @@ async fn main() -> ExitCode {
                 let js_string: String = match serde_json::to_string_pretty(&events) {
                 Ok(js) => js,
                 Err(e) => {
-                    error!("The data can not be converted to JSON: {}", e);
+                    error!(?e, "Failed to serialize data to JSON");
                     std::process::exit(2);
                 }
             };

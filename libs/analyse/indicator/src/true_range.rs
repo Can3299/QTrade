@@ -1,5 +1,7 @@
 use crate::indicator_error::IndicatorError;
+use tracing::instrument;
 
+#[instrument(level = "trace", skip_all, ret)]
 pub fn calculate_tr(
     candle_close: &[f64],
     candle_high: &[f64],

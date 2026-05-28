@@ -7,7 +7,9 @@ use crate::{
     true_range::calculate_tr,
     weighted_moving_average::{SettingWma, calculate_wma},
 };
+use tracing::instrument;
 
+#[derive(Debug)]
 pub enum SmoothEngine {
     SMA,
     SMMA,
@@ -21,6 +23,7 @@ pub struct SettingAtr {
     pub smooth_engine: SmoothEngine,
 }
 
+#[instrument(level = "trace", skip_all, ret)]
 pub fn calculate_atr(
     candle_close: &[f64],
     candle_high: &[f64],

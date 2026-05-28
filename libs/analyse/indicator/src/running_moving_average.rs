@@ -1,9 +1,11 @@
 use crate::indicator_error::IndicatorError;
+use tracing::instrument;
 
 pub struct SettingRma {
     pub period: usize,
 }
 
+#[instrument(level = "trace", skip_all, ret)]
 pub fn calculate_rma(
     candle_data: &[f64],
     setting: &SettingRma,

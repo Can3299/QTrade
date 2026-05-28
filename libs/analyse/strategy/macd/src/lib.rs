@@ -22,6 +22,7 @@ use order::Position;
 use order::{AccountStatus, EntryProtectionOrder, Positions, check_position, open_position};
 use rust_decimal::prelude::FromPrimitive;
 use rust_decimal::{Decimal, dec};
+use tracing::{debug, info, instrument, trace, warn};
 use uuid::Uuid;
 
 #[derive(Debug)]
@@ -61,6 +62,7 @@ impl fmt::Display for MacdError {
 }
 impl Error for MacdError {}
 
+#[derive(Debug)]
 pub enum ProtectionCandle {
     AnalyzedCandle,
     EntryCandle,
@@ -75,6 +77,7 @@ pub struct EntryProtectionMacd {
     pub zero_line_tolerance_protection: Option<f64>, // Float(f64) / Prevents entry close to The Zero Line / Use 0 for disable
 }
 
+#[instrument(level = "debug", skip_all, ret)]
 pub fn find_entry_macd(
     chart_data: &[Kline],
     macd_data: &[MacdData],
@@ -88,12 +91,20 @@ pub fn find_entry_macd(
         || supertrend_data.is_empty()
         || fractal_data.is_empty()
     {
+        warn!("Entry search skipped: empty input data");
         return Err(MacdError::EmptyData);
     }
     if chart_data.len() != macd_data.len()
         || macd_data.len() != supertrend_data.len()
         || supertrend_data.len() != fractal_data.len()
     {
+        warn!(
+            chart_len = chart_data.len(),
+            macd_len = macd_data.len(),
+            supertrend_len = supertrend_data.len(),
+            fractal_len = fractal_data.len(),
+            "Entry search skipped: data length mismatch"
+        );
         return Err(MacdError::DifferentDataLength);
     }
 
@@ -183,8 +194,10 @@ pub fn find_entry_macd(
         let curr: &MacdData = &macd_data[i];
 
         let entry_direction: Direction = if curr.histogram > 0.0 && prev.histogram < 0.0 {
+            trace!("MACD crossover detected: Long signal at index {}", i);
             Direction::Long
         } else if curr.histogram < 0.0 && prev.histogram > 0.0 {
+            trace!("MACD crossover detected: Short signal at index {}", i);
             Direction::Short
         } else {
             continue;
@@ -215,21 +228,28 @@ pub fn find_entry_macd(
                 && !match check_trend.trend {
                     TrendType::Up => entry_direction == Direction::Long,
                     TrendType::Down => entry_direction == Direction::Short,
-                } {
-                    blocked_by_trend_protection = true;
-                    continue;
                 }
+            {
+                trace!(
+                    "Entry blocked by trend protection: {:?} signal, {:?} trend",
+                    entry_direction, check_trend.trend
+                );
+                blocked_by_trend_protection = true;
+                continue;
+            }
 
             if setting.side_protection {
                 match entry_direction {
                     Direction::Long => {
                         if check_macd.macd_line > zero_line || check_macd.signal_line > zero_line {
+                            trace!("Entry blocked by side protection (Long)");
                             blocked_by_side_protection = true;
                             continue;
                         }
                     }
                     Direction::Short => {
                         if zero_line > check_macd.macd_line || zero_line > check_macd.signal_line {
+                            trace!("Entry blocked by side protection (Short)");
                             blocked_by_side_protection = true;
                             continue;
                         }
@@ -240,10 +260,11 @@ pub fn find_entry_macd(
             if let Some(zero_line_tolerance) = setting.zero_line_tolerance_protection
                 && (check_macd.macd_line.abs() < zero_line + zero_line_tolerance
                     || check_macd.signal_line.abs() < zero_line + zero_line_tolerance)
-                {
-                    blocked_by_zero_line_tolerance_protection = true;
-                    continue;
-                }
+            {
+                trace!("Entry blocked by zero line tolerance protection");
+                blocked_by_zero_line_tolerance_protection = true;
+                continue;
+            }
         }
 
         let entry: Position = create_position(entry_direction, &chart_data[i], i);
@@ -277,20 +298,35 @@ pub fn find_entry_macd(
             blocked_by_zero_line_tolerance_protection,
         ) {
             (true, true, _) | (true, _, true) | (_, true, true) => {
+                debug!("All entries blocked by combined protections");
                 return Err(MacdError::BlockedByProtection);
             }
-            (true, _, _) => return Err(MacdError::BlockedByTrendProtection),
-            (_, true, _) => return Err(MacdError::BlockedBySideProtection),
-            (_, _, true) => return Err(MacdError::BlockedByZeroLineToleranceProtection),
-            (false, false, false) => return Err(MacdError::NoEntry),
+            (true, _, _) => {
+                debug!("All entries blocked by trend protection");
+                return Err(MacdError::BlockedByTrendProtection);
+            }
+            (_, true, _) => {
+                debug!("All entries blocked by side protection");
+                return Err(MacdError::BlockedBySideProtection);
+            }
+            (_, _, true) => {
+                debug!("All entries blocked by zero line tolerance protection");
+                return Err(MacdError::BlockedByZeroLineToleranceProtection);
+            }
+            (false, false, false) => {
+                debug!("No entry signals found");
+                return Err(MacdError::NoEntry);
+            }
         }
     }
 
     new_entries.reverse();
+    debug!(entry_count = new_entries.len(), "Entry signals found");
     Ok(new_entries)
 }
 
 #[cfg(feature = "strategy_test")]
+#[instrument(level = "info", skip_all, ret)]
 pub fn backtest_macd(
     chart_data: &[Kline],
     setting_wf: &SettingWf,
@@ -313,19 +349,22 @@ pub fn backtest_macd(
     };
 
     let mut first_entry: Option<Position> = None;
+    info!(
+        total_candles = chart_data.len(),
+        "Starting backtest iteration"
+    );
     for (i, new_candle) in chart_data.iter().enumerate() {
         backtest_chart_data.push(*new_candle);
 
-        // Print Status
-        println!(
-            "{}) Open Time: {}, Open: {}, High: {}, Low: {}, Close: {}, Close Time: {}",
-            i,
-            backtest_chart_data[i].open_time,
-            backtest_chart_data[i].open,
-            backtest_chart_data[i].high,
-            backtest_chart_data[i].low,
-            backtest_chart_data[i].close,
-            backtest_chart_data[i].close_time,
+        trace!(
+            index = i,
+            open_time = backtest_chart_data[i].open_time,
+            open = backtest_chart_data[i].open,
+            high = backtest_chart_data[i].high,
+            low = backtest_chart_data[i].low,
+            close = backtest_chart_data[i].close,
+            close_time = backtest_chart_data[i].close_time,
+            "Processing candle in backtest loop",
         );
 
         // Custom Chart Data
@@ -437,16 +476,46 @@ pub fn backtest_macd(
         ) {
             Ok(entry) => entry,
             Err(e) => match e {
-                MacdError::EmptyData => return Err(e),
-                MacdError::DifferentDataLength => return Err(e),
-                MacdError::ImproperData => return Err(e),
-                MacdError::ImproperSetting => return Err(e),
-                MacdError::NoEntry => continue,
-                MacdError::BlockedByProtection => continue,
-                MacdError::BlockedByTrendProtection => continue,
-                MacdError::BlockedBySideProtection => continue,
-                MacdError::BlockedByZeroLineToleranceProtection => continue,
-                MacdError::CalculationError => continue,
+                MacdError::EmptyData => {
+                    warn!("Backtest aborted: empty data");
+                    return Err(e);
+                }
+                MacdError::DifferentDataLength => {
+                    warn!("Backtest aborted: data length mismatch");
+                    return Err(e);
+                }
+                MacdError::ImproperData => {
+                    warn!("Backtest aborted: improper data");
+                    return Err(e);
+                }
+                MacdError::ImproperSetting => {
+                    warn!("Backtest aborted: improper setting");
+                    return Err(e);
+                }
+                MacdError::NoEntry => {
+                    trace!("No entry found at candle index {}", i);
+                    continue;
+                }
+                MacdError::BlockedByProtection => {
+                    trace!("Entry blocked by protections at index {}", i);
+                    continue;
+                }
+                MacdError::BlockedByTrendProtection => {
+                    trace!("Entry blocked by trend protection at index {}", i);
+                    continue;
+                }
+                MacdError::BlockedBySideProtection => {
+                    trace!("Entry blocked by side protection at index {}", i);
+                    continue;
+                }
+                MacdError::BlockedByZeroLineToleranceProtection => {
+                    trace!("Entry blocked by zero line tolerance at index {}", i);
+                    continue;
+                }
+                MacdError::CalculationError => {
+                    warn!("Calculation error at candle index {}", i);
+                    continue;
+                }
             },
         };
 

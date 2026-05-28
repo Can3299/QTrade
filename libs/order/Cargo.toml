@@ -9,3 +9,4 @@ authors.workspace = true
 rust_decimal = "1.40.0"
 common = { path = "../exchange/common" }
 uuid = { version = "1.21.0", features = ["v4"] }
+tracing = "0.1.44"

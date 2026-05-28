@@ -20,3 +20,4 @@ macd = ["ema"]
 supertrend = []
 
 [dependencies]
+tracing = "0.1.44"

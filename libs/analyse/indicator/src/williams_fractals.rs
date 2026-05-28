@@ -1,8 +1,9 @@
 use std::vec;
 
 use crate::indicator_error::IndicatorError;
+use tracing::instrument;
 
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct WFData {
     pub fractal_high: bool,
     pub fractal_low: bool,
@@ -12,6 +13,7 @@ pub struct SettingWf {
     pub factor: usize,
 }
 
+#[instrument(level = "trace", skip_all, ret)]
 pub fn calculate_wf(
     candle_high: &[f64],
     candle_low: &[f64],

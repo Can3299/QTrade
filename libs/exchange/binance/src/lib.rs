@@ -3,6 +3,7 @@ use std::fmt;
 use common::Kline;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use tracing::{debug, instrument, trace, warn};
 
 #[derive(Debug)]
 pub enum BinanceError {
@@ -98,6 +99,7 @@ impl fmt::Display for KlinesInterval {
     }
 }
 
+#[instrument(level = "debug", skip(client), fields(%symbol, %timeframe, %base_url))]
 pub async fn get_binance_klines_spot(
     client: &Client,
     symbol: &str,
@@ -121,16 +123,38 @@ pub async fn get_binance_klines_spot(
         params.push(("endTime", end.to_string()));
     }
 
-    let response: reqwest::Response = client
-        .get(base_url)
-        .query(&params)
-        .send()
-        .await?
-        .error_for_status()?;
+    debug!("Sending request to Binance API");
+
+    let response: reqwest::Response = match client.get(base_url).query(&params).send().await {
+        Ok(resp) => resp,
+        Err(e) => {
+            warn!(?e, "Network error while calling Binance API");
+            return Err(BinanceError::Network(e));
+        }
+    };
+
+    let response = match response.error_for_status() {
+        Ok(resp) => resp,
+        Err(e) => {
+            warn!(?e, "Binance API returned error status");
+            return Err(BinanceError::Network(e));
+        }
+    };
 
     let raw_data: Vec<Vec<serde_json::Value>> = response.json().await?;
 
+    trace!(raw_count = raw_data.len(), "Raw klines data received");
+
     let klines: Result<Vec<Kline>, String> = raw_data.into_iter().map(Kline::try_from).collect();
 
-    klines.map_err(BinanceError::Parse)
+    let klines = klines.map_err(|e| {
+        warn!(?e, "Failed to parse kline data from Binance response");
+        BinanceError::Parse(e)
+    })?;
+
+    debug!(
+        klines_count = klines.len(),
+        "Klines data parsed successfully"
+    );
+    Ok(klines)
 }

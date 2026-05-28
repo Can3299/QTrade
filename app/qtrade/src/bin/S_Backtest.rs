@@ -14,10 +14,10 @@ use order::{
 use reqwest::Client;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::FromPrimitive;
-use std::env;
 use std::process;
-use tracing::{error, info, level_filters::LevelFilter};
+use tracing::{debug, error, info, trace};
 
+#[tracing::instrument(ret, level = "trace")]
 fn parse_timeframe(s: &str) -> binance::KlinesInterval {
     match s {
         "Sec1" => binance::KlinesInterval::Sec1,
@@ -37,41 +37,44 @@ fn parse_timeframe(s: &str) -> binance::KlinesInterval {
         "Week1" => binance::KlinesInterval::Week1,
         "Month1" => binance::KlinesInterval::Month1,
         _ => {
-            eprintln!(
-                "Invalid timeframe: \"{}\". Valid values: Sec1, Min1, Min3, Min5, \
-                 Min15, Min30, Hour1, Hour2, Hour4, Hour6, Hour8, Hour12, Day1, Day3, Week1, Month1",
-                s
+            error!(
+                ?s,
+                "Invalid timeframe value. Valid: Sec1, Min1, Min3, Min5, \
+                 Min15, Min30, Hour1, Hour2, Hour4, Hour6, Hour8, Hour12, Day1, Day3, Week1, Month1"
             );
             process::exit(exit_code::USER_INPUT);
         }
     }
 }
 
+#[tracing::instrument(ret, level = "trace")]
 fn parse_direction(s: &str) -> Direction {
     match s {
         "Long" => Direction::Long,
         "Short" => Direction::Short,
         _ => {
-            eprintln!("Invalid direction: \"{}\". Valid values: Long, Short", s);
+            error!(?s, "Invalid direction value. Valid: Long, Short");
             process::exit(exit_code::USER_INPUT);
         }
     }
 }
 
+#[tracing::instrument(ret, level = "trace")]
 fn parse_risk_calculation_unit(s: &str) -> RiskCalculationUnit {
     match s {
         "Balance" => RiskCalculationUnit::Balance,
         "Margin" => RiskCalculationUnit::Margin,
         _ => {
-            eprintln!(
-                "Invalid risk_calculation_unit: \"{}\". Valid values: Balance, Margin",
-                s
+            error!(
+                ?s,
+                "Invalid risk_calculation_unit value. Valid: Balance, Margin"
             );
             process::exit(exit_code::USER_INPUT);
         }
     }
 }
 
+#[tracing::instrument(ret, level = "trace")]
 fn parse_smooth_engine(s: &str) -> SmoothEngine {
     match s {
         "SMA" => SmoothEngine::SMA,
@@ -80,30 +83,32 @@ fn parse_smooth_engine(s: &str) -> SmoothEngine {
         "RMA" => SmoothEngine::RMA,
         "WMA" => SmoothEngine::WMA,
         _ => {
-            eprintln!(
-                "Invalid smooth_engine: \"{}\". Valid values: SMA, SMMA, EMA, RMA, WMA",
-                s
+            error!(
+                ?s,
+                "Invalid smooth_engine value. Valid: SMA, SMMA, EMA, RMA, WMA"
             );
             process::exit(exit_code::USER_INPUT);
         }
     }
 }
 
+#[tracing::instrument(ret, level = "trace")]
 fn parse_protection_candle(s: &str) -> ProtectionCandle {
     match s {
         "AnalyzedCandle" => ProtectionCandle::AnalyzedCandle,
         "EntryCandle" => ProtectionCandle::EntryCandle,
         "LastCandle" => ProtectionCandle::LastCandle,
         _ => {
-            eprintln!(
-                "Invalid protection_candle: \"{}\". Valid values: AnalyzedCandle, EntryCandle, LastCandle",
-                s
+            error!(
+                ?s,
+                "Invalid protection_candle value. Valid: AnalyzedCandle, EntryCandle, LastCandle"
             );
             process::exit(exit_code::USER_INPUT);
         }
     }
 }
 
+#[tracing::instrument(ret, level = "trace")]
 fn parse_same_entry_check_type(s: &str) -> SameEntryCheckType {
     match s {
         "Symbol" => SameEntryCheckType::Symbol,
@@ -125,7 +130,7 @@ fn parse_same_entry_check_type(s: &str) -> SameEntryCheckType {
         "PositionReason" => SameEntryCheckType::PositionReason,
         "PositionNote" => SameEntryCheckType::PositionNote,
         _ => {
-            eprintln!("Invalid same_entry_check value: \"{}\"", s);
+            error!(?s, "Invalid same_entry_check value");
             process::exit(exit_code::USER_INPUT);
         }
     }
@@ -133,25 +138,8 @@ fn parse_same_entry_check_type(s: &str) -> SameEntryCheckType {
 
 #[tokio::main]
 async fn main() {
-    // -------- Log Level --------
-    let log_level = match env::var("LOG_LEVEL") {
-        Ok(level) => match level.to_uppercase().as_str() {
-            "OFF" => LevelFilter::OFF,
-            "TRACE" => LevelFilter::TRACE,
-            "DEBUG" => LevelFilter::DEBUG,
-            "INFO" => LevelFilter::INFO,
-            "WARN" => LevelFilter::WARN,
-            "ERROR" => LevelFilter::ERROR,
-            _ => {
-                eprintln!(
-                    "Log level is not suitable use: \"OFF\" \"TRACE\" \"DEBUG\" \"INFO\" \"WARN\" \"ERROR\""
-                );
-                process::exit(exit_code::USER_INPUT);
-            }
-        },
-        Err(_) => LevelFilter::INFO,
-    };
-    tracing_subscriber::fmt().with_max_level(log_level).init();
+    // -------- Initialize Logging --------
+    config::init_tracing();
 
     // -------- Load Configuration --------
     info!("Loading configuration from config/setting.toml and environment variables");
@@ -159,11 +147,7 @@ async fn main() {
     let settings = match Settings::load() {
         Ok(s) => s,
         Err(e) => {
-            error!(
-                "Failed to load configuration: {}. \
-                 Ensure config/setting.toml exists and is valid.",
-                e
-            );
+            error!(?e, "Failed to load configuration");
             process::exit(exit_code::USER_INPUT);
         }
     };
@@ -173,6 +157,14 @@ async fn main() {
     let timeframe: binance::KlinesInterval = parse_timeframe(&settings.backtest.timeframe);
     let chart_data_limit: Option<u16> = Some(settings.backtest.kline_limit);
     let base_url: &str = &settings.binance.base_url;
+
+    info!(
+        %symbol,
+        timeframe = %settings.backtest.timeframe,
+        kline_limit = settings.backtest.kline_limit,
+        %base_url,
+        "Backtest configuration loaded"
+    );
 
     let account_status: AccountStatus = AccountStatus {
         balance: Decimal::from_f64(settings.account.balance)
@@ -209,9 +201,9 @@ async fn main() {
         if dirs.is_empty() {
             None
         } else if dirs.len() != 2 {
-            eprintln!(
-                "suitable_position_direction must have exactly 2 values, got {}",
-                dirs.len()
+            error!(
+                count = dirs.len(),
+                "suitable_position_direction must have exactly 2 values"
             );
             process::exit(exit_code::USER_INPUT);
         } else {
@@ -246,9 +238,9 @@ async fn main() {
 
     let risk_reward = &settings.strategy.macd.risk_reward_radio_percentage;
     if risk_reward.len() != 2 {
-        eprintln!(
-            "risk_reward_radio_percentage must have exactly 2 values, got {}",
-            risk_reward.len()
+        error!(
+            count = risk_reward.len(),
+            "risk_reward_radio_percentage must have exactly 2 values"
         );
         process::exit(exit_code::USER_INPUT);
     }
@@ -271,6 +263,8 @@ async fn main() {
     // -------- HTTP Client --------
     let client: Client = Client::new();
 
+    debug!("Fetching chart data from Binance");
+
     // -------- Fetch Chart Data --------
     let chart_data: Vec<common::Kline> = match get_binance_klines_spot(
         &client,
@@ -285,10 +279,15 @@ async fn main() {
     {
         Ok(data) => data,
         Err(e) => {
-            error!("Can not get Chart Data: {}", e);
+            error!(?e, "Failed to fetch chart data from Binance");
             process::exit(exit_code::USER_INPUT);
         }
     };
+
+    debug!(
+        chart_data_len = chart_data.len(),
+        "Chart data fetched successfully"
+    );
 
     // -------- Run Backtest --------
     let positions: Positions = match macd::backtest_macd(
@@ -304,10 +303,12 @@ async fn main() {
     ) {
         Ok(result) => result,
         Err(e) => {
-            error!("Can not make Backtest: {}", e);
+            error!(?e, "Backtest execution failed");
             process::exit(exit_code::USER_INPUT);
         }
     };
+
+    trace!("Backtest completed successfully, printing results");
 
     // -------- Print Results --------
     let mut balance_change: Decimal = Decimal::ZERO;

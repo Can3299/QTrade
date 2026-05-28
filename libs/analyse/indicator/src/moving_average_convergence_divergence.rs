@@ -1,6 +1,8 @@
 use crate::exponential_moving_average::{SettingEma, calculate_ema};
 use crate::indicator_error::IndicatorError;
+use tracing::instrument;
 
+#[derive(Debug)]
 pub struct MacdData {
     pub macd_line: f64,
     pub signal_line: f64,
@@ -13,6 +15,7 @@ pub struct SettingMacd {
     pub signal_smooth: usize,
 }
 
+#[instrument(level = "trace", skip_all, ret)]
 pub fn calculate_macd(
     candle_data: &[f64],
     setting: &SettingMacd,
@@ -29,9 +32,6 @@ pub fn calculate_macd(
     if setting.signal_smooth == 0 {
         return Err(IndicatorError::ImproperSetting);
     }
-
-    
-    
 
     let ema_fast: Vec<f64> = calculate_ema(
         candle_data,

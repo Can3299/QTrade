@@ -2,7 +2,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum Exchange {
     #[default]
     PaperTrading,
@@ -19,7 +19,7 @@ impl fmt::Display for Exchange {
     }
 }
 
-#[derive(Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum OrderType {
     #[default]
     Market,
@@ -46,7 +46,7 @@ impl fmt::Display for OrderType {
     }
 }
 
-#[derive(Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum PositionResult {
     #[default]
     Pending,
@@ -75,7 +75,7 @@ impl fmt::Display for PositionResult {
     }
 }
 
-#[derive(Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum Direction {
     #[default]
     Long,
@@ -92,7 +92,7 @@ impl fmt::Display for Direction {
     }
 }
 
-#[derive(Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 #[serde(try_from = "Vec<serde_json::Value>")]
 pub struct Kline {
     pub open_time: u64,

@@ -1,5 +1,6 @@
 use serde::Deserialize;
 use std::fmt;
+use tracing::{debug, error, info, level_filters::LevelFilter};
 
 #[derive(Debug)]
 pub enum ConfigError {
@@ -157,6 +158,28 @@ fn env_value_to_toml(value: &str) -> toml::Value {
     }
 }
 
+pub fn init_tracing() {
+    let level = match std::env::var("LOG_LEVEL") {
+        Ok(l) => match l.to_uppercase().as_str() {
+            "OFF" => LevelFilter::OFF,
+            "TRACE" => LevelFilter::TRACE,
+            "DEBUG" => LevelFilter::DEBUG,
+            "INFO" => LevelFilter::INFO,
+            "WARN" => LevelFilter::WARN,
+            "ERROR" => LevelFilter::ERROR,
+            _ => {
+                eprintln!(
+                    "Invalid LOG_LEVEL: \"{}\". Valid: OFF, TRACE, DEBUG, INFO, WARN, ERROR",
+                    l
+                );
+                std::process::exit(1);
+            }
+        },
+        Err(_) => LevelFilter::INFO,
+    };
+    tracing_subscriber::fmt().with_max_level(level).init();
+}
+
 impl Settings {
     pub fn load() -> Result<Self, ConfigError> {
         let mut table: toml::map::Map<String, toml::Value> = DEFAULT_TOML
@@ -165,8 +188,17 @@ impl Settings {
             .into_iter()
             .collect();
 
-        let content = std::fs::read_to_string("config/setting.toml")
-            .map_err(|e| ConfigError::NotFound(e.to_string()))?;
+        let content = match std::fs::read_to_string("./config/setting.toml") {
+            Ok(c) => c,
+            Err(e) => {
+                error!(
+                    ?e,
+                    path = "./config/setting.toml",
+                    "Failed to read config file"
+                );
+                return Err(ConfigError::NotFound(e.to_string()));
+            }
+        };
         let file_table: toml::map::Map<String, toml::Value> = content
             .parse::<toml::Table>()
             .map_err(|e| ConfigError::Parse(e.to_string()))?
@@ -175,16 +207,25 @@ impl Settings {
 
         merge_tables(&mut table, file_table);
 
+        debug!("Config file config/setting.toml loaded and merged with defaults");
+
         for (key, val) in std::env::vars() {
             if let Some(path) = key.strip_prefix("QTRADE__") {
                 let parts: Vec<&str> = path.split("__").collect();
                 let toml_val = env_value_to_toml(&val);
+                debug!(env_var = %key, value = %val, "Applying environment variable override");
                 set_nested(&mut table, &parts, toml_val);
             }
         }
 
         let merged = toml::to_string(&table).map_err(|e| ConfigError::Parse(e.to_string()))?;
 
-        toml::from_str(&merged).map_err(|e| ConfigError::Parse(e.to_string()))
+        let settings: Settings = toml::from_str(&merged).map_err(|e| {
+            error!(?e, "Failed to parse merged configuration");
+            ConfigError::Parse(e.to_string())
+        })?;
+
+        info!("Configuration loaded successfully");
+        Ok(settings)
     }
 }

@@ -1,11 +1,13 @@
 use crate::indicator_error::IndicatorError;
+use tracing::instrument;
 
-#[derive(PartialEq)]
+#[derive(Debug, PartialEq)]
 pub enum TrendType {
     Up,
     Down,
 }
 
+#[derive(Debug)]
 pub struct SupertrendData {
     pub trend: TrendType,
     pub upper_band: f64,
@@ -16,6 +18,7 @@ pub struct SettingSupertrend {
     pub factor: f64,
 }
 
+#[instrument(level = "trace", skip_all, ret)]
 pub fn calculate_supertrend(
     candle_data: &[f64],
     median_price_data: &[f64],

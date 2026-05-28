@@ -1,5 +1,7 @@
 use crate::indicator_error::IndicatorError;
+use tracing::instrument;
 
+#[instrument(level = "trace", skip_all, ret)]
 pub fn calculate_median_price(
     candle_high: &[f64],
     candle_low: &[f64],

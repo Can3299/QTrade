@@ -2,7 +2,7 @@ use std::env;
 use std::process::ExitCode;
 
 use tracing_subscriber;
-use tracing::{Level, trace, debug ,info, warn, error};
+use tracing::{trace, debug, info, warn, error, level_filters::LevelFilter};
 use serde_json;
 use binance_api;
 
@@ -15,8 +15,23 @@ const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    let log_level = match env::var("LOG_LEVEL") {
+        Ok(level) => match level.to_uppercase().as_str() {
+            "OFF" => LevelFilter::OFF,
+            "TRACE" => LevelFilter::TRACE,
+            "DEBUG" => LevelFilter::DEBUG,
+            "INFO" => LevelFilter::INFO,
+            "WARN" => LevelFilter::WARN,
+            "ERROR" => LevelFilter::ERROR,
+            _ => {
+                eprintln!("Invalid LOG_LEVEL: \"{}\". Valid: OFF, TRACE, DEBUG, INFO, WARN, ERROR", level);
+                std::process::exit(1);
+            }
+        },
+        Err(_) => LevelFilter::INFO,
+    };
     tracing_subscriber::fmt()
-        .with_max_level(Level::DEBUG)
+        .with_max_level(log_level)
         .init();
 
 
@@ -138,7 +153,7 @@ r##"// -E / --exchange  <string>
                 } else {
                     let mut format_one_found: bool = true;
                     let format_one: String = next_arg.trim().to_lowercase();
-                    debug!(format_one, "Format One");
+                    debug!(?format_one, "Format One value");
                     match format_one.as_str() {
                         "simple" => return_format[0] = ReturnFormat::Simple,
                         "detailed" => return_format[0] = ReturnFormat::Detailed,
@@ -161,7 +176,7 @@ r##"// -E / --exchange  <string>
                         }
                     } else {
                         let format_two: String = args[i + 1].trim().to_lowercase();
-                        debug!(format_two, "Format Two");
+                        debug!(?format_two, "Format Two value");
                         match format_two.as_str() {
                             "simple" => return_format[0] = ReturnFormat::Simple,
                             "detailed" => return_format[0] = ReturnFormat::Detailed,
@@ -186,7 +201,7 @@ r##"// -E / --exchange  <string>
                     operation_succesful = false;
                 } else {
                     let js_format: String = next_arg.trim().to_lowercase();
-                    debug!(js_format, "Format One");
+                    debug!(?js_format, "JS format value");
                     match js_format.as_str() {
                         "normal" => return_json_format = ReturnJsonFormat::Normal,
                         "pretty" => return_json_format = ReturnJsonFormat::Pretty,
