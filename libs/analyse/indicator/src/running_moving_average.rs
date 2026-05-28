@@ -38,5 +38,5 @@ pub fn calculate_rma(
         rma.push(current_rma);
     }
 
-    return Ok(rma);
+    Ok(rma)
 }

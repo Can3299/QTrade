@@ -93,5 +93,5 @@ pub fn calculate_supertrend(
         });
     }
 
-    return Ok(supertrend);
+    Ok(supertrend)
 }

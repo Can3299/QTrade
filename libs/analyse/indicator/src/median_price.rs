@@ -17,5 +17,5 @@ pub fn calculate_median_price(
         .map(|(&high, &low)| (high + low) / 2.0)
         .collect();
 
-    return Ok(median_price);
+    Ok(median_price)
 }

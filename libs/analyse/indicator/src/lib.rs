@@ -37,7 +37,7 @@ impl Indicator {
 
 impl fmt::Display for Indicator {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        return write!(f, "{}", self.as_str());
+        write!(f, "{}", self.as_str())
     }
 }
 

@@ -131,11 +131,7 @@ fn merge_tables(
     }
 }
 
-fn set_nested(
-    table: &mut toml::map::Map<String, toml::Value>,
-    path: &[&str],
-    value: toml::Value,
-) {
+fn set_nested(table: &mut toml::map::Map<String, toml::Value>, path: &[&str], value: toml::Value) {
     if path.is_empty() {
         return;
     }
@@ -187,8 +183,7 @@ impl Settings {
             }
         }
 
-        let merged =
-            toml::to_string(&table).map_err(|e| ConfigError::Parse(e.to_string()))?;
+        let merged = toml::to_string(&table).map_err(|e| ConfigError::Parse(e.to_string()))?;
 
         toml::from_str(&merged).map_err(|e| ConfigError::Parse(e.to_string()))
     }

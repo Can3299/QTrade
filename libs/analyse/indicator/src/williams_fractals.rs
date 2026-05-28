@@ -62,5 +62,5 @@ pub fn calculate_wf(
             fractal_low: is_fractal_low,
         };
     }
-    return Ok(wf);
+    Ok(wf)
 }

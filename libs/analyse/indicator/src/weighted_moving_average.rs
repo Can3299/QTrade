@@ -36,5 +36,5 @@ pub fn calculate_wma(
         wma.push(weighted_sum / weight_sum);
     }
 
-    return Ok(wma);
+    Ok(wma)
 }

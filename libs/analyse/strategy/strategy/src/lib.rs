@@ -9,6 +9,6 @@ impl fmt::Display for Strategy {
             Strategy::Macd => "MACD",
         };
 
-        return write!(f, "{}", s);
+        write!(f, "{}", s)
     }
 }

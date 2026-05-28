@@ -22,7 +22,7 @@ impl fmt::Display for PositionError {
             PositionError::NoEntry => "No entry found",
         };
 
-        return write!(f, "{}", s);
+        write!(f, "{}", s)
     }
 }
 impl Error for PositionError {}
@@ -205,8 +205,7 @@ pub fn open_position(
                             RiskCalculationUnit::Margin => account_info.margin,
                         };
 
-                        p.quantity =
-                            (risk_calculation_unit * p.risk_reward_ratio[0]) / price_diff;
+                        p.quantity = (risk_calculation_unit * p.risk_reward_ratio[0]) / price_diff;
                     } else {
                         // No SL
                         continue;
@@ -260,22 +259,20 @@ pub fn open_position(
                 }
             }
 
-            if let Some(suitable_directions) = &setting.suitable_position_direction {
-                if !suitable_directions.contains(&p.direction) {
+            if let Some(suitable_directions) = &setting.suitable_position_direction
+                && !suitable_directions.contains(&p.direction) {
                     found_improper_data = true;
                     return false;
                 }
-            }
 
-            if let Some(past_entry_len) = setting.past_entry_protection {
-                if let Some(analyzed_candle) = &p.analyzed_candle {
+            if let Some(past_entry_len) = setting.past_entry_protection
+                && let Some(analyzed_candle) = &p.analyzed_candle {
                     let start_index = chart_data.len().saturating_sub(past_entry_len);
                     if !chart_data[start_index..].contains(analyzed_candle) {
                         found_improper_data = true;
                         return false;
                     }
                 }
-            }
 
             if p.quantity == Position::default().quantity {
                 found_improper_data = true;
@@ -317,7 +314,7 @@ pub fn open_position(
         }
     }
 
-    return Ok(opened_positions);
+    Ok(opened_positions)
 }
 
 pub fn check_position(
@@ -377,7 +374,7 @@ pub fn check_position(
 
                     position.close_time = Some(candle.close_time);
                     position.exit_price = Some(candle_close);
-                    position.exit_candle = Some(candle.clone());
+                    position.exit_candle = Some(*candle);
                     position.realized_pnl = position.unrealized_pnl;
                     position.unrealized_pnl = Decimal::ZERO;
 
@@ -398,7 +395,7 @@ pub fn check_position(
 
     positions.active_positions = still_active_positions;
 
-    return Ok(newly_closed_positions);
+    Ok(newly_closed_positions)
 }
 
 #[derive(Default, Debug)]
@@ -523,5 +520,5 @@ pub fn get_positions_status(positions: &Positions) -> PositionsStatus {
         }
     }
 
-    return status;
+    status
 }

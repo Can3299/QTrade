@@ -30,56 +30,47 @@ pub fn calculate_macd(
         return Err(IndicatorError::ImproperSetting);
     }
 
-    let macd_line: Vec<f64>;
-    let signal_line: Vec<f64>;
+    
+    
 
-    let ema_fast: Vec<f64> = match calculate_ema(
+    let ema_fast: Vec<f64> = calculate_ema(
         candle_data,
         &SettingEma {
             period: setting.fast_length,
         },
-    ) {
-        Ok(ema) => ema,
-        Err(e) => return Err(e),
-    };
-    let ema_slow: Vec<f64> = match calculate_ema(
+    )?;
+    let ema_slow: Vec<f64> = calculate_ema(
         candle_data,
         &SettingEma {
             period: setting.slow_length,
         },
-    ) {
-        Ok(ema) => ema,
-        Err(e) => return Err(e),
-    };
+    )?;
 
     // MACD Line
-    macd_line = ema_fast
+    let macd_line: Vec<f64> = ema_fast
         .iter()
         .zip(&ema_slow)
         .map(|(fast, slow)| fast - slow)
         .collect();
 
     // Signal Line
-    signal_line = match calculate_ema(
+    let signal_line: Vec<f64> = calculate_ema(
         &macd_line,
         &SettingEma {
             period: setting.signal_smooth,
         },
-    ) {
-        Ok(ema) => ema,
-        Err(e) => return Err(e),
-    };
+    )?;
 
     // Histogram and All
     let macd: Vec<MacdData> = macd_line
         .into_iter()
         .zip(signal_line)
         .map(|(macd_line, signal_line)| MacdData {
-            macd_line: macd_line,
-            signal_line: signal_line,
+            macd_line,
+            signal_line,
             histogram: macd_line - signal_line,
         })
         .collect();
 
-    return Ok(macd);
+    Ok(macd)
 }

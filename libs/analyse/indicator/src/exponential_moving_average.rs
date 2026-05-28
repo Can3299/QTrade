@@ -39,5 +39,5 @@ pub fn calculate_ema(
         ema.push(current_ema);
     }
 
-    return Ok(ema);
+    Ok(ema)
 }

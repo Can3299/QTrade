@@ -15,7 +15,7 @@ impl fmt::Display for Exchange {
             Exchange::Binance => "Binance",
         };
 
-        return write!(f, "{}", s);
+        write!(f, "{}", s)
     }
 }
 
@@ -42,7 +42,7 @@ impl fmt::Display for OrderType {
             OrderType::AlgoOrder => "Algo Order",
         };
 
-        return write!(f, "{}", s);
+        write!(f, "{}", s)
     }
 }
 
@@ -71,7 +71,7 @@ impl fmt::Display for PositionResult {
             PositionResult::CloseFail => "Exit Fail",
         };
 
-        return write!(f, "{}", s);
+        write!(f, "{}", s)
     }
 }
 
@@ -88,7 +88,7 @@ impl fmt::Display for Direction {
             Direction::Short => "Short",
         };
 
-        return write!(f, "{}", s);
+        write!(f, "{}", s)
     }
 }
 

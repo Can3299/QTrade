@@ -12,8 +12,8 @@ use order::{
     AccountStatus, EntryProtectionOrder, Positions, RiskCalculationUnit, SameEntryCheckType,
 };
 use reqwest::Client;
-use rust_decimal::prelude::FromPrimitive;
 use rust_decimal::Decimal;
+use rust_decimal::prelude::FromPrimitive;
 use std::env;
 use std::process;
 use tracing::{error, info, level_filters::LevelFilter};
@@ -52,10 +52,7 @@ fn parse_direction(s: &str) -> Direction {
         "Long" => Direction::Long,
         "Short" => Direction::Short,
         _ => {
-            eprintln!(
-                "Invalid direction: \"{}\". Valid values: Long, Short",
-                s
-            );
+            eprintln!("Invalid direction: \"{}\". Valid values: Long, Short", s);
             process::exit(exit_code::USER_INPUT);
         }
     }
@@ -185,9 +182,7 @@ async fn main() {
         quantity_step_size: Decimal::from_f64(settings.account.quantity_step_size)
             .expect("Invalid account.quantity_step_size value in config"),
         insufficient_full_margin: settings.account.insufficient_full_margin,
-        risk_calculation_unit: parse_risk_calculation_unit(
-            &settings.account.risk_calculation_unit,
-        ),
+        risk_calculation_unit: parse_risk_calculation_unit(&settings.account.risk_calculation_unit),
     };
 
     let setting_wf: SettingWf = SettingWf {
@@ -229,7 +224,12 @@ async fn main() {
         if checks.is_empty() {
             None
         } else {
-            Some(checks.iter().map(|s| parse_same_entry_check_type(s)).collect())
+            Some(
+                checks
+                    .iter()
+                    .map(|s| parse_same_entry_check_type(s))
+                    .collect(),
+            )
         }
     };
 
@@ -262,15 +262,10 @@ async fn main() {
     let setting_macd: EntryProtectionMacd = EntryProtectionMacd {
         risk_reward_radio_percentage: risk_reward_percentage,
         use_protection_rules: settings.strategy.macd.use_protection_rules,
-        protection_candle: parse_protection_candle(
-            &settings.strategy.macd.protection_candle,
-        ),
+        protection_candle: parse_protection_candle(&settings.strategy.macd.protection_candle),
         trend_protection: settings.strategy.macd.trend_protection,
         side_protection: settings.strategy.macd.side_protection,
-        zero_line_tolerance_protection: settings
-            .strategy
-            .macd
-            .zero_line_tolerance_protection,
+        zero_line_tolerance_protection: settings.strategy.macd.zero_line_tolerance_protection,
     };
 
     // -------- HTTP Client --------

@@ -41,68 +41,50 @@ pub fn calculate_atr(
     }
 
     let average_true_range: Vec<f64>;
-    let true_range: Vec<f64> = match calculate_tr(&candle_close, &candle_high, &candle_low) {
-        Ok(tr) => tr,
-        Err(e) => return Err(e),
-    };
+    let true_range: Vec<f64> = calculate_tr(candle_close, candle_high, candle_low)?;
 
     match setting.smooth_engine {
         SmoothEngine::SMA => {
-            average_true_range = match calculate_sma(
+            average_true_range = calculate_sma(
                 &true_range,
                 &SettingSma {
                     period: setting.period,
                 },
-            ) {
-                Ok(atr) => atr,
-                Err(e) => return Err(e),
-            }
+            )?
         }
         SmoothEngine::SMMA => {
-            average_true_range = match calculate_smma(
+            average_true_range = calculate_smma(
                 &true_range,
                 &SettingSmma {
                     period: setting.period,
                 },
-            ) {
-                Ok(atr) => atr,
-                Err(e) => return Err(e),
-            }
+            )?
         }
         SmoothEngine::EMA => {
-            average_true_range = match calculate_ema(
+            average_true_range = calculate_ema(
                 &true_range,
                 &SettingEma {
                     period: setting.period,
                 },
-            ) {
-                Ok(atr) => atr,
-                Err(e) => return Err(e),
-            }
+            )?
         }
         SmoothEngine::RMA => {
-            average_true_range = match calculate_rma(
+            average_true_range = calculate_rma(
                 &true_range,
                 &SettingRma {
                     period: setting.period,
                 },
-            ) {
-                Ok(atr) => atr,
-                Err(e) => return Err(e),
-            }
+            )?
         }
         SmoothEngine::WMA => {
-            average_true_range = match calculate_wma(
+            average_true_range = calculate_wma(
                 &true_range,
                 &SettingWma {
                     period: setting.period,
                 },
-            ) {
-                Ok(atr) => atr,
-                Err(e) => return Err(e),
-            }
+            )?
         }
     }
 
-    return Ok(average_true_range);
+    Ok(average_true_range)
 }

@@ -19,7 +19,7 @@ impl fmt::Display for IndicatorError {
             IndicatorError::ImproperSetting => "Improper setting",
         };
 
-        return write!(f, "{}", s);
+        write!(f, "{}", s)
     }
 }
 impl Error for IndicatorError {}

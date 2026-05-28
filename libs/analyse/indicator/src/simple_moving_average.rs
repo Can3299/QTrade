@@ -34,5 +34,5 @@ pub fn calculate_sma(
         sma.push(current_window_sum / setting.period as f64);
     }
 
-    return Ok(sma);
+    Ok(sma)
 }

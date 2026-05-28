@@ -37,5 +37,5 @@ pub fn calculate_smma(
         smma.push(prev_smma);
     });
 
-    return Ok(smma);
+    Ok(smma)
 }

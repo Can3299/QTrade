@@ -32,5 +32,5 @@ pub fn calculate_tr(
             }),
     );
 
-    return Ok(tr);
+    Ok(tr)
 }
