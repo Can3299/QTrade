@@ -21,7 +21,8 @@ pub fn calculate_ema(
     }
 
     let mut ema: Vec<f64> = Vec::with_capacity(candle_data.len());
-    let alpha: f64 = 2.0 / (setting.period + 1) as f64;
+    let period_f = setting.period as f64;
+    let alpha: f64 = 2.0 / (period_f + 1.0);
     let inv_alpha = 1.0 - alpha;
 
     // First Period

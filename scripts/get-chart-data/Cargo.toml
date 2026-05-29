@@ -1,8 +1,6 @@
 [workspace]
 members = [
-    "app",
     "packages/time",
-    "packages/binance_api",
     "packages/analyse/incicator/killzone",
 ]
 resolver = "2"

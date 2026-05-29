@@ -21,7 +21,7 @@ pub fn calculate_wma(
     }
 
     let mut wma: Vec<f64> = Vec::with_capacity(candle_data.len());
-    let weight_sum: f64 = (setting.period * (setting.period + 1)) as f64 / 2.0;
+    let weight_sum: f64 = (setting.period as f64) * ((setting.period as f64) + 1.0) / 2.0;
 
     // First Period
     for _ in 0..(setting.period - 1) {
