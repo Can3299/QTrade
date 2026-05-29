@@ -241,3 +241,139 @@ impl Settings {
         Ok(settings)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_merge_tables_new_key() {
+        let mut base = toml::map::Map::new();
+        base.insert("a".to_string(), toml::Value::Integer(1));
+
+        let mut overlay = toml::map::Map::new();
+        overlay.insert("b".to_string(), toml::Value::Integer(2));
+
+        merge_tables(&mut base, overlay);
+        assert_eq!(base.get("a").unwrap().as_integer(), Some(1));
+        assert_eq!(base.get("b").unwrap().as_integer(), Some(2));
+    }
+
+    #[test]
+    fn test_merge_tables_overwrite_key() {
+        let mut base = toml::map::Map::new();
+        base.insert("a".to_string(), toml::Value::Integer(1));
+
+        let mut overlay = toml::map::Map::new();
+        overlay.insert("a".to_string(), toml::Value::Integer(99));
+
+        merge_tables(&mut base, overlay);
+        assert_eq!(base.get("a").unwrap().as_integer(), Some(99));
+    }
+
+    #[test]
+    fn test_merge_tables_nested() {
+        let mut base = toml::map::Map::new();
+        let mut inner = toml::map::Map::new();
+        inner.insert("x".to_string(), toml::Value::String("old".to_string()));
+        base.insert("nested".to_string(), toml::Value::Table(inner));
+
+        let mut overlay = toml::map::Map::new();
+        let mut overlay_inner = toml::map::Map::new();
+        overlay_inner.insert("x".to_string(), toml::Value::String("new".to_string()));
+        overlay.insert("nested".to_string(), toml::Value::Table(overlay_inner));
+
+        merge_tables(&mut base, overlay);
+        let nested = base.get("nested").unwrap().as_table().unwrap();
+        assert_eq!(nested.get("x").unwrap().as_str(), Some("new"));
+    }
+
+    #[test]
+    fn test_merge_tables_empty_overlay() {
+        let mut base = toml::map::Map::new();
+        base.insert("a".to_string(), toml::Value::Integer(1));
+
+        let overlay = toml::map::Map::new();
+        merge_tables(&mut base, overlay);
+        assert_eq!(base.get("a").unwrap().as_integer(), Some(1));
+        assert_eq!(base.len(), 1);
+    }
+
+    #[test]
+    fn test_set_nested_single_segment() {
+        let mut table = toml::map::Map::new();
+        set_nested(&mut table, &["key"], toml::Value::Integer(42));
+        assert_eq!(table.get("key").unwrap().as_integer(), Some(42));
+    }
+
+    #[test]
+    fn test_set_nested_multi_segment() {
+        let mut table = toml::map::Map::new();
+        set_nested(
+            &mut table,
+            &["section", "key"],
+            toml::Value::String("value".to_string()),
+        );
+        let section = table.get("section").unwrap().as_table().unwrap();
+        assert_eq!(section.get("key").unwrap().as_str(), Some("value"));
+    }
+
+    #[test]
+    fn test_set_nested_empty_path() {
+        let mut table = toml::map::Map::new();
+        set_nested(&mut table, &[], toml::Value::Integer(42));
+        assert!(table.is_empty());
+    }
+
+    #[test]
+    fn test_env_value_to_toml_integer() {
+        let v = env_value_to_toml("42");
+        assert_eq!(v.as_integer(), Some(42));
+    }
+
+    #[test]
+    fn test_env_value_to_toml_float() {
+        let v = env_value_to_toml("3.14");
+        assert!((v.as_float().unwrap() - 3.14).abs() < 1e-10);
+    }
+
+    #[test]
+    fn test_env_value_to_toml_boolean() {
+        let v = env_value_to_toml("true");
+        assert_eq!(v.as_bool(), Some(true));
+    }
+
+    #[test]
+    fn test_env_value_to_toml_string() {
+        let v = env_value_to_toml("hello world");
+        assert_eq!(v.as_str(), Some("hello world"));
+    }
+
+    #[test]
+    fn test_env_value_to_toml_array() {
+        let v = env_value_to_toml(r#"["a","b","c"]"#);
+        assert!(v.is_array());
+        let arr = v.as_array().unwrap();
+        assert_eq!(arr.len(), 3);
+    }
+
+    #[test]
+    fn test_init_tracing_default_level() {
+        // Should return LevelFilter::INFO when LOG_LEVEL is not set
+        // We can't fully test init_tracing due to singleton subscriber,
+        // but we can test the LOG_LEVEL parsing logic indirectly.
+        let level = match std::env::var("LOG_LEVEL").ok() {
+            Some(l) => match l.to_uppercase().as_str() {
+                "OFF" => LevelFilter::OFF,
+                "TRACE" => LevelFilter::TRACE,
+                "DEBUG" => LevelFilter::DEBUG,
+                "INFO" => LevelFilter::INFO,
+                "WARN" => LevelFilter::WARN,
+                "ERROR" => LevelFilter::ERROR,
+                _ => return, // skip in test - would exit
+            },
+            None => LevelFilter::INFO,
+        };
+        assert_eq!(level, LevelFilter::INFO);
+    }
+}

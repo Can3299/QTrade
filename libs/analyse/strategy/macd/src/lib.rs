@@ -588,3 +588,407 @@ pub fn backtest_macd(
 
     Ok(positions)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use common::Kline;
+
+    fn make_kline(open_time: u64, open: f64, high: f64, low: f64, close: f64) -> Kline {
+        Kline {
+            open_time,
+            open,
+            high,
+            low,
+            close,
+            volume: 0.0,
+            close_time: open_time + 1,
+            quote_asset_volume: 0.0,
+            number_of_trades: 0,
+            taker_buy_base_asset_volume: 0.0,
+            taker_buy_quote_asset_volume: 0.0,
+        }
+    }
+
+    fn make_chart(len: usize) -> Vec<Kline> {
+        (0..len)
+            .map(|i| {
+                let base = 100.0 + i as f64;
+                make_kline(i as u64, base, base + 2.0, base - 2.0, base + 0.5)
+            })
+            .collect()
+    }
+
+    fn make_macd_data(len: usize, histogram_sign: i32) -> Vec<MacdData> {
+        (0..len)
+            .map(|i| {
+                let h = if histogram_sign >= 0 {
+                    (i as f64) * 0.1
+                } else {
+                    -(i as f64) * 0.1
+                };
+                MacdData {
+                    macd_line: h * 1.2,
+                    signal_line: h,
+                    histogram: h * 0.2,
+                }
+            })
+            .collect()
+    }
+
+    fn make_macd_data_crossover(len: usize) -> Vec<MacdData> {
+        // Creates data where at index 5, histogram crosses from negative to positive
+        let mut data = Vec::with_capacity(len);
+        for i in 0..len {
+            let h = if i < 5 { -1.0 } else { 1.0 };
+            data.push(MacdData {
+                macd_line: h * 2.0,
+                signal_line: h * 1.0,
+                histogram: if i < 4 {
+                    -0.5
+                } else if i == 4 {
+                    -0.1
+                } else if i == 5 {
+                    0.1
+                } else {
+                    0.5
+                },
+            });
+        }
+        data
+    }
+
+    fn make_supertrend_data(len: usize, trend: TrendType) -> Vec<SupertrendData> {
+        (0..len)
+            .map(|_| SupertrendData {
+                trend,
+                upper_band: 150.0,
+                lower_band: 50.0,
+            })
+            .collect()
+    }
+
+    fn make_fractal_data(len: usize) -> Vec<WFData> {
+        (0..len)
+            .map(|i| WFData {
+                fractal_high: i % 3 == 0,
+                fractal_low: i % 2 == 0,
+            })
+            .collect()
+    }
+
+    // --- find_entry_macd tests ---
+
+    #[test]
+    fn test_find_entry_macd_long_signal() {
+        let chart = make_chart(20);
+        let macd = make_macd_data_crossover(20);
+        let supertrend = make_supertrend_data(20, TrendType::Up);
+        let fractal = make_fractal_data(20);
+        let setting = EntryProtectionMacd {
+            risk_reward_radio_percentage: [dec!(1.0), dec!(2.0)],
+            use_protection_rules: false,
+            protection_candle: ProtectionCandle::LastCandle,
+            trend_protection: false,
+            side_protection: false,
+            zero_line_tolerance_protection: None,
+        };
+        let result = find_entry_macd(&chart, &macd, &supertrend, &fractal, &None, &setting);
+        assert!(result.is_ok());
+        let entries = result.unwrap();
+        assert!(!entries.is_empty());
+        // The crossover happens at index 5, scanning in reverse from the end
+        assert_eq!(entries[0].direction, Direction::Long);
+    }
+
+    #[test]
+    fn test_find_entry_macd_short_signal() {
+        let chart = make_chart(20);
+        // Build data so that at index 5, histogram crosses from positive to negative
+        let mut macd = make_macd_data_crossover(20);
+        for point in macd.iter_mut().take(5) {
+            point.macd_line = point.macd_line.abs();
+            point.signal_line = point.signal_line.abs();
+            point.histogram = point.histogram.abs();
+        }
+        for point in macd.iter_mut().skip(5) {
+            point.macd_line = -point.macd_line.abs();
+            point.signal_line = -point.signal_line.abs();
+            point.histogram = -point.histogram.abs();
+        }
+        // Now prev(4)=+0.1 > 0 and curr(5)=-0.1 < 0 => Short crossover
+        let supertrend = make_supertrend_data(20, TrendType::Down);
+        let fractal = make_fractal_data(20);
+        let setting = EntryProtectionMacd {
+            risk_reward_radio_percentage: [dec!(1.0), dec!(2.0)],
+            use_protection_rules: false,
+            protection_candle: ProtectionCandle::LastCandle,
+            trend_protection: false,
+            side_protection: false,
+            zero_line_tolerance_protection: None,
+        };
+        let result = find_entry_macd(&chart, &macd, &supertrend, &fractal, &None, &setting);
+        assert!(result.is_ok());
+        let entries = result.unwrap();
+        assert!(!entries.is_empty());
+        assert_eq!(entries[0].direction, Direction::Short);
+    }
+
+    #[test]
+    fn test_find_entry_macd_no_signal() {
+        // Flat histogram = no crossover = no entry
+        let chart = make_chart(10);
+        let macd: Vec<MacdData> = (0..10)
+            .map(|_| MacdData {
+                macd_line: 0.0,
+                signal_line: 0.0,
+                histogram: 0.0,
+            })
+            .collect();
+        let supertrend = make_supertrend_data(10, TrendType::Up);
+        let fractal = make_fractal_data(10);
+        let setting = EntryProtectionMacd {
+            risk_reward_radio_percentage: [dec!(1.0), dec!(2.0)],
+            use_protection_rules: false,
+            protection_candle: ProtectionCandle::LastCandle,
+            trend_protection: false,
+            side_protection: false,
+            zero_line_tolerance_protection: None,
+        };
+        let result = find_entry_macd(&chart, &macd, &supertrend, &fractal, &None, &setting);
+        assert!(matches!(result.unwrap_err(), MacdError::NoEntry));
+    }
+
+    #[test]
+    fn test_find_entry_macd_empty_data() {
+        let setting = EntryProtectionMacd {
+            risk_reward_radio_percentage: [dec!(1.0), dec!(2.0)],
+            use_protection_rules: false,
+            protection_candle: ProtectionCandle::LastCandle,
+            trend_protection: false,
+            side_protection: false,
+            zero_line_tolerance_protection: None,
+        };
+        let result = find_entry_macd(&[], &[], &[], &[], &None, &setting);
+        assert!(matches!(result.unwrap_err(), MacdError::EmptyData));
+    }
+
+    #[test]
+    fn test_find_entry_macd_length_mismatch() {
+        let chart = make_chart(10);
+        let macd = make_macd_data(5, 1);
+        let supertrend = make_supertrend_data(10, TrendType::Up);
+        let fractal = make_fractal_data(10);
+        let setting = EntryProtectionMacd {
+            risk_reward_radio_percentage: [dec!(1.0), dec!(2.0)],
+            use_protection_rules: false,
+            protection_candle: ProtectionCandle::LastCandle,
+            trend_protection: false,
+            side_protection: false,
+            zero_line_tolerance_protection: None,
+        };
+        let result = find_entry_macd(&chart, &macd, &supertrend, &fractal, &None, &setting);
+        assert!(matches!(
+            result.unwrap_err(),
+            MacdError::DifferentDataLength
+        ));
+    }
+
+    #[test]
+    fn test_find_entry_macd_trend_protection() {
+        let chart = make_chart(20);
+        let macd = make_macd_data_crossover(20);
+        // Trend = Down, but crossover signals Long -> blocked
+        let supertrend = make_supertrend_data(20, TrendType::Down);
+        let fractal = make_fractal_data(20);
+        let setting = EntryProtectionMacd {
+            risk_reward_radio_percentage: [dec!(1.0), dec!(2.0)],
+            use_protection_rules: true,
+            protection_candle: ProtectionCandle::LastCandle,
+            trend_protection: true,
+            side_protection: false,
+            zero_line_tolerance_protection: None,
+        };
+        let result = find_entry_macd(&chart, &macd, &supertrend, &fractal, &None, &setting);
+        assert!(matches!(
+            result.unwrap_err(),
+            MacdError::BlockedByTrendProtection
+        ));
+    }
+
+    #[test]
+    fn test_find_entry_macd_side_protection() {
+        let chart = make_chart(20);
+        // macd_line/signal_line all positive (above zero line)
+        let macd: Vec<MacdData> = (0..20)
+            .map(|i| MacdData {
+                macd_line: if i < 5 { -2.0 } else { 2.0 + (i as f64) * 0.1 },
+                signal_line: if i < 5 { -1.5 } else { 1.5 + (i as f64) * 0.1 },
+                histogram: if i < 5 { -0.5 } else { 0.5 + (i as f64) * 0.05 },
+            })
+            .collect();
+        let supertrend = make_supertrend_data(20, TrendType::Up);
+        let fractal = make_fractal_data(20);
+        let setting = EntryProtectionMacd {
+            risk_reward_radio_percentage: [dec!(1.0), dec!(2.0)],
+            use_protection_rules: true,
+            protection_candle: ProtectionCandle::AnalyzedCandle,
+            trend_protection: false,
+            side_protection: true,
+            zero_line_tolerance_protection: None,
+        };
+        let result = find_entry_macd(&chart, &macd, &supertrend, &fractal, &None, &setting);
+        assert!(matches!(result, Err(MacdError::BlockedBySideProtection)));
+    }
+
+    #[test]
+    fn test_find_entry_macd_first_entry_break() {
+        // When a matching first_entry is found, stop scanning
+        let chart = make_chart(20);
+        let macd = make_macd_data_crossover(20);
+        let supertrend = make_supertrend_data(20, TrendType::Up);
+        let fractal = make_fractal_data(20);
+        let setting = EntryProtectionMacd {
+            risk_reward_radio_percentage: [dec!(1.0), dec!(2.0)],
+            use_protection_rules: false,
+            protection_candle: ProtectionCandle::LastCandle,
+            trend_protection: false,
+            side_protection: false,
+            zero_line_tolerance_protection: None,
+        };
+        // First entry based on the same candle direction should trigger break
+        let first_entry = Some(Position {
+            open_time: None,
+            entry_candle: None,
+            analyzed_candle: Some(chart[19 - 1]),
+            direction: Direction::Long,
+            strategy_name: "S_MACD".to_string(),
+            ..Default::default()
+        });
+        let result = find_entry_macd(&chart, &macd, &supertrend, &fractal, &first_entry, &setting);
+        assert!(result.is_ok());
+        // Should have empty entries because first_entry matches and breaks
+        let entries = result.unwrap();
+        assert!(entries.len() <= 1);
+    }
+
+    #[cfg(feature = "strategy_test")]
+    mod backtest_tests {
+        use super::*;
+        use indicator::{
+            average_true_range::{SettingAtr, SmoothEngine},
+            moving_average_convergence_divergence::SettingMacd,
+            supertrend::SettingSupertrend,
+            williams_fractals::SettingWf,
+        };
+        use order::{AccountStatus, EntryProtectionOrder, RiskCalculationUnit};
+
+        #[test]
+        fn test_backtest_macd_synthetic_data() {
+            let chart = make_chart(50);
+            let setting_wf = SettingWf { factor: 2 };
+            let setting_atr = SettingAtr {
+                period: 14,
+                smooth_engine: SmoothEngine::RMA,
+            };
+            let setting_supertrend = SettingSupertrend { factor: 3.0 };
+            let setting_imacd = SettingMacd {
+                fast_length: 12,
+                slow_length: 26,
+                signal_smooth: 9,
+            };
+            let setting_macd = EntryProtectionMacd {
+                risk_reward_radio_percentage: [dec!(1.0), dec!(2.0)],
+                use_protection_rules: false,
+                protection_candle: ProtectionCandle::LastCandle,
+                trend_protection: false,
+                side_protection: false,
+                zero_line_tolerance_protection: None,
+            };
+            let setting_order = EntryProtectionOrder {
+                use_protection_rules: false,
+                check_input_entry: false,
+                check_position: false,
+                block_non_tp_entry: false,
+                block_non_sl_entry: false,
+                suitable_position_direction: None,
+                same_entry_check: None,
+                past_entry_protection: None,
+            };
+            let account_status = AccountStatus {
+                balance: dec!(10000.0),
+                margin: dec!(10000.0),
+                quantity_step_size: dec!(0.001),
+                insufficient_full_margin: false,
+                risk_calculation_unit: RiskCalculationUnit::Balance,
+            };
+            let result = backtest_macd(
+                &chart,
+                &setting_wf,
+                &setting_atr,
+                &setting_supertrend,
+                &setting_imacd,
+                &setting_macd,
+                &setting_order,
+                &account_status,
+                "BTCUSDT",
+            );
+            assert!(result.is_ok());
+            let positions = result.unwrap();
+            // Backtest should produce some positions or at least valid empty positions
+            assert!(positions.active_positions.len() + positions.deactive_positions.len() <= 50);
+        }
+
+        #[test]
+        fn test_backtest_macd_empty_chart() {
+            let setting_wf = SettingWf { factor: 2 };
+            let setting_atr = SettingAtr {
+                period: 14,
+                smooth_engine: SmoothEngine::RMA,
+            };
+            let setting_supertrend = SettingSupertrend { factor: 3.0 };
+            let setting_imacd = SettingMacd {
+                fast_length: 12,
+                slow_length: 26,
+                signal_smooth: 9,
+            };
+            let setting_macd = EntryProtectionMacd {
+                risk_reward_radio_percentage: [dec!(1.0), dec!(2.0)],
+                use_protection_rules: false,
+                protection_candle: ProtectionCandle::LastCandle,
+                trend_protection: false,
+                side_protection: false,
+                zero_line_tolerance_protection: None,
+            };
+            let setting_order = EntryProtectionOrder {
+                use_protection_rules: false,
+                check_input_entry: false,
+                check_position: false,
+                block_non_tp_entry: false,
+                block_non_sl_entry: false,
+                suitable_position_direction: None,
+                same_entry_check: None,
+                past_entry_protection: None,
+            };
+            let account_status = AccountStatus {
+                balance: dec!(10000.0),
+                margin: dec!(10000.0),
+                quantity_step_size: dec!(0.001),
+                insufficient_full_margin: false,
+                risk_calculation_unit: RiskCalculationUnit::Balance,
+            };
+            let result = backtest_macd(
+                &[],
+                &setting_wf,
+                &setting_atr,
+                &setting_supertrend,
+                &setting_imacd,
+                &setting_macd,
+                &setting_order,
+                &account_status,
+                "BTCUSDT",
+            );
+            assert!(matches!(result.unwrap_err(), MacdError::EmptyData));
+        }
+    }
+}

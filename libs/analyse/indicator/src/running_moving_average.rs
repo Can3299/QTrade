@@ -42,3 +42,58 @@ pub fn calculate_rma(
 
     Ok(rma)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_calculate_rma_known_values() {
+        let data = vec![10.0, 20.0, 30.0, 40.0, 50.0];
+        let setting = SettingRma { period: 4 };
+        let result = calculate_rma(&data, &setting).unwrap();
+        assert_eq!(result.len(), 5);
+        assert_eq!(result[0], 0.0);
+        assert_eq!(result[1], 0.0);
+        assert_eq!(result[2], 0.0);
+        // First RMA: (10+20+30+40)/4 = 25.0
+        assert!((result[3] - 25.0).abs() < 1e-10);
+        // alpha = 1/4 = 0.25
+        // RMA_5 = 0.25*50 + 0.75*25 = 12.5 + 18.75 = 31.25
+        assert!((result[4] - 31.25).abs() < 1e-10);
+    }
+
+    #[test]
+    fn test_calculate_rma_constant_data() {
+        let data = vec![30.0; 8];
+        let setting = SettingRma { period: 3 };
+        let result = calculate_rma(&data, &setting).unwrap();
+        for &val in result.iter().skip(setting.period - 1) {
+            assert!((val - 30.0).abs() < 1e-10);
+        }
+    }
+
+    #[test]
+    fn test_calculate_rma_empty() {
+        assert!(matches!(
+            calculate_rma(&[], &SettingRma { period: 5 }).unwrap_err(),
+            IndicatorError::EmptyData
+        ));
+    }
+
+    #[test]
+    fn test_calculate_rma_zero_period() {
+        assert!(matches!(
+            calculate_rma(&[1.0], &SettingRma { period: 0 }).unwrap_err(),
+            IndicatorError::ImproperSetting
+        ));
+    }
+
+    #[test]
+    fn test_calculate_rma_short_data() {
+        assert!(matches!(
+            calculate_rma(&[1.0, 2.0], &SettingRma { period: 5 }).unwrap_err(),
+            IndicatorError::ImproperDataLength
+        ));
+    }
+}

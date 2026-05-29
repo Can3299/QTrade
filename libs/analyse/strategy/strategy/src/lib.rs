@@ -12,3 +12,13 @@ impl fmt::Display for Strategy {
         write!(f, "{}", s)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_strategy_display_macd() {
+        assert_eq!(Strategy::Macd.to_string(), "MACD");
+    }
+}

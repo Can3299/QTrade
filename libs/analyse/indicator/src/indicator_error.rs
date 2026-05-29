@@ -23,3 +23,41 @@ impl fmt::Display for IndicatorError {
     }
 }
 impl Error for IndicatorError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_indicator_error_display_empty_data() {
+        let err = IndicatorError::EmptyData;
+        assert_eq!(err.to_string(), "Input data can not be empty");
+    }
+
+    #[test]
+    fn test_indicator_error_display_different_length() {
+        let err = IndicatorError::DifferentDataLength;
+        assert_eq!(
+            err.to_string(),
+            "Input data can not have a different length than input"
+        );
+    }
+
+    #[test]
+    fn test_indicator_error_display_improper_length() {
+        let err = IndicatorError::ImproperDataLength;
+        assert_eq!(err.to_string(), "Improper data length");
+    }
+
+    #[test]
+    fn test_indicator_error_display_improper_setting() {
+        let err = IndicatorError::ImproperSetting;
+        assert_eq!(err.to_string(), "Improper setting");
+    }
+
+    #[test]
+    fn test_indicator_error_implements_error_trait() {
+        fn assert_error<T: std::error::Error>() {}
+        assert_error::<IndicatorError>();
+    }
+}

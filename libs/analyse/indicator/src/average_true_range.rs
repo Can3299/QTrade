@@ -9,7 +9,7 @@ use crate::{
 };
 use tracing::instrument;
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 pub enum SmoothEngine {
     SMA,
     SMMA,
@@ -90,4 +90,137 @@ pub fn calculate_atr(
     }
 
     Ok(average_true_range)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn make_test_data() -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+        let close = vec![10.0, 12.0, 11.0, 13.0, 14.0, 13.0];
+        let high = vec![11.0, 13.0, 12.0, 14.0, 15.0, 14.0];
+        let low = vec![9.0, 11.0, 10.0, 12.0, 13.0, 12.0];
+        (close, high, low)
+    }
+
+    #[test]
+    fn test_calculate_atr_sma_engine() {
+        let (close, high, low) = make_test_data();
+        let setting = SettingAtr {
+            period: 3,
+            smooth_engine: SmoothEngine::SMA,
+        };
+        let result = calculate_atr(&close, &high, &low, &setting).unwrap();
+        assert_eq!(result.len(), 6);
+        // TR values: [2.0, max(2,3,1)=3, max(2,0,2)=2, max(2,3,1)=3, max(2,2,0)=2, max(2,0,2)=2]
+        // With SMA period=3: [0,0, (2+3+2)/3=2.333, (3+2+3)/3=2.667, (2+3+2)/3=2.333, (3+2+2)/3=2.333]
+        assert!((result[2] - 7.0 / 3.0).abs() < 1e-10);
+    }
+
+    #[test]
+    fn test_calculate_atr_all_engines_same_length() {
+        let (close, high, low) = make_test_data();
+        let engines = [
+            SmoothEngine::SMA,
+            SmoothEngine::SMMA,
+            SmoothEngine::EMA,
+            SmoothEngine::RMA,
+            SmoothEngine::WMA,
+        ];
+        for engine in engines {
+            let setting = SettingAtr {
+                period: 3,
+                smooth_engine: engine,
+            };
+            let result = calculate_atr(&close, &high, &low, &setting).unwrap();
+            assert_eq!(
+                result.len(),
+                6,
+                "ATR with {:?} should return 6 values",
+                engine
+            );
+        }
+    }
+
+    #[test]
+    fn test_calculate_atr_different_engines_different_values() {
+        let (close, high, low) = make_test_data();
+        let sma = calculate_atr(
+            &close,
+            &high,
+            &low,
+            &SettingAtr {
+                period: 3,
+                smooth_engine: SmoothEngine::SMA,
+            },
+        )
+        .unwrap();
+        let ema = calculate_atr(
+            &close,
+            &high,
+            &low,
+            &SettingAtr {
+                period: 3,
+                smooth_engine: SmoothEngine::EMA,
+            },
+        )
+        .unwrap();
+        // At least one value differs between SMA and EMA
+        let differs = sma
+            .iter()
+            .zip(ema.iter())
+            .any(|(a, b)| (a - b).abs() > 1e-10);
+        assert!(differs, "SMA and EMA should produce different ATR values");
+    }
+
+    #[test]
+    fn test_calculate_atr_empty() {
+        assert!(matches!(
+            calculate_atr(
+                &[],
+                &[1.0],
+                &[1.0],
+                &SettingAtr {
+                    period: 3,
+                    smooth_engine: SmoothEngine::SMA
+                }
+            )
+            .unwrap_err(),
+            IndicatorError::EmptyData
+        ));
+    }
+
+    #[test]
+    fn test_calculate_atr_length_mismatch() {
+        assert!(matches!(
+            calculate_atr(
+                &[1.0, 2.0],
+                &[1.0],
+                &[1.0],
+                &SettingAtr {
+                    period: 3,
+                    smooth_engine: SmoothEngine::SMA
+                }
+            )
+            .unwrap_err(),
+            IndicatorError::DifferentDataLength
+        ));
+    }
+
+    #[test]
+    fn test_calculate_atr_zero_period() {
+        assert!(matches!(
+            calculate_atr(
+                &[1.0, 2.0, 3.0],
+                &[1.0, 2.0, 3.0],
+                &[1.0, 2.0, 3.0],
+                &SettingAtr {
+                    period: 0,
+                    smooth_engine: SmoothEngine::SMA
+                }
+            )
+            .unwrap_err(),
+            IndicatorError::ImproperSetting
+        ));
+    }
 }

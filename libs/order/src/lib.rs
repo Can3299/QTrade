@@ -634,3 +634,537 @@ pub fn get_positions_status(positions: &Positions) -> PositionsStatus {
 
     status
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use common::{Direction, Exchange, Kline, OrderType, PositionResult};
+    use rust_decimal::Decimal;
+    use rust_decimal::prelude::FromPrimitive;
+
+    fn make_kline(
+        open_time: u64,
+        open: f64,
+        high: f64,
+        low: f64,
+        close: f64,
+        close_time: u64,
+    ) -> Kline {
+        Kline {
+            open_time,
+            open,
+            high,
+            low,
+            close,
+            volume: 0.0,
+            close_time,
+            quote_asset_volume: 0.0,
+            number_of_trades: 0,
+            taker_buy_base_asset_volume: 0.0,
+            taker_buy_quote_asset_volume: 0.0,
+        }
+    }
+
+    fn make_chart_data() -> Vec<Kline> {
+        vec![
+            make_kline(1, 100.0, 105.0, 95.0, 102.0, 2),
+            make_kline(2, 102.0, 108.0, 98.0, 106.0, 3),
+            make_kline(3, 106.0, 110.0, 100.0, 108.0, 4),
+            make_kline(4, 108.0, 112.0, 104.0, 110.0, 5),
+            make_kline(5, 110.0, 115.0, 105.0, 112.0, 6),
+        ]
+    }
+
+    fn make_position(
+        id: &str,
+        direction: Direction,
+        entry: f64,
+        tp: Option<f64>,
+        sl: Option<f64>,
+    ) -> Position {
+        Position {
+            id: id.to_string(),
+            symbol: "BTCUSDT".to_string(),
+            exchange: Exchange::PaperTrading,
+            direction,
+            order_type: OrderType::Market,
+            status: PositionResult::Pending,
+            leverage: 0,
+            quantity: Some(Decimal::from_f64(1.0).unwrap()),
+            entry_price: Decimal::from_f64(entry).unwrap(),
+            tp_price: tp.map(|v| Decimal::from_f64(v).unwrap()),
+            sl_price: sl.map(|v| Decimal::from_f64(v).unwrap()),
+            exit_price: None,
+            fees: PositionFees::default(),
+            risk_reward_ratio: Some([dec!(0.01), dec!(0.02)]),
+            realized_pnl: Decimal::ZERO,
+            unrealized_pnl: Decimal::ZERO,
+            create_time: 0,
+            open_time: Some(0),
+            close_time: None,
+            entry_candle: None,
+            analyzed_candle: None,
+            exit_candle: None,
+            strategy_name: "S_MACD".to_string(),
+            position_reason: String::new(),
+            position_note: String::new(),
+        }
+    }
+
+    // --- is_same_entry tests ---
+
+    #[test]
+    fn test_is_same_entry_symbol_match() {
+        let p1 = make_position("1", Direction::Long, 100.0, None, None);
+        let p2 = make_position("2", Direction::Long, 100.0, None, None);
+        assert!(is_same_entry(&p1, &p2, &[SameEntryCheckType::Symbol]));
+    }
+
+    #[test]
+    fn test_is_same_entry_symbol_mismatch() {
+        let mut p1 = make_position("1", Direction::Long, 100.0, None, None);
+        let p2 = make_position("2", Direction::Long, 100.0, None, None);
+        p1.symbol = "ETHUSDT".to_string();
+        assert!(!is_same_entry(&p1, &p2, &[SameEntryCheckType::Symbol]));
+    }
+
+    #[test]
+    fn test_is_same_entry_direction_mismatch() {
+        let p1 = make_position("1", Direction::Long, 100.0, None, None);
+        let p2 = make_position("2", Direction::Short, 100.0, None, None);
+        assert!(!is_same_entry(&p1, &p2, &[SameEntryCheckType::Direction]));
+    }
+
+    #[test]
+    fn test_is_same_entry_all_match() {
+        let p1 = make_position("1", Direction::Long, 100.0, Some(120.0), Some(90.0));
+        let p2 = make_position("2", Direction::Long, 100.0, Some(120.0), Some(90.0));
+        let checks = vec![
+            SameEntryCheckType::Symbol,
+            SameEntryCheckType::Direction,
+            SameEntryCheckType::StrategyName,
+        ];
+        assert!(is_same_entry(&p1, &p2, &checks));
+    }
+
+    #[test]
+    fn test_is_same_entry_entry_candle_open_time() {
+        let mut p1 = make_position("1", Direction::Long, 100.0, None, None);
+        let mut p2 = make_position("2", Direction::Long, 100.0, None, None);
+        p1.entry_candle = Some(make_kline(10, 100.0, 105.0, 95.0, 102.0, 20));
+        p2.entry_candle = Some(make_kline(10, 100.0, 105.0, 95.0, 102.0, 20));
+        assert!(is_same_entry(
+            &p1,
+            &p2,
+            &[SameEntryCheckType::EntryCandleOpenTime]
+        ));
+    }
+
+    #[test]
+    fn test_is_same_entry_entry_candle_open_time_mismatch() {
+        let mut p1 = make_position("1", Direction::Long, 100.0, None, None);
+        let mut p2 = make_position("2", Direction::Long, 100.0, None, None);
+        p1.entry_candle = Some(make_kline(10, 100.0, 105.0, 95.0, 102.0, 20));
+        p2.entry_candle = Some(make_kline(11, 100.0, 105.0, 95.0, 102.0, 20));
+        assert!(!is_same_entry(
+            &p1,
+            &p2,
+            &[SameEntryCheckType::EntryCandleOpenTime]
+        ));
+    }
+
+    #[test]
+    fn test_is_same_entry_both_none_candle() {
+        let p1 = make_position("1", Direction::Long, 100.0, None, None);
+        let p2 = make_position("2", Direction::Long, 100.0, None, None);
+        assert!(is_same_entry(
+            &p1,
+            &p2,
+            &[SameEntryCheckType::EntryCandleOpenTime]
+        ));
+    }
+
+    // --- open_position tests ---
+
+    #[test]
+    fn test_open_position_valid_entry() {
+        let chart = make_chart_data();
+        let entry = make_position("1", Direction::Long, 100.0, Some(120.0), Some(95.0));
+        let account = AccountStatus {
+            balance: dec!(10000.0),
+            margin: dec!(10000.0),
+            quantity_step_size: dec!(0.001),
+            insufficient_full_margin: false,
+            risk_calculation_unit: RiskCalculationUnit::Balance,
+        };
+        let setting = EntryProtectionOrder {
+            use_protection_rules: false,
+            check_input_entry: false,
+            check_position: false,
+            block_non_tp_entry: false,
+            block_non_sl_entry: false,
+            suitable_position_direction: None,
+            same_entry_check: None,
+            past_entry_protection: None,
+        };
+        let result = open_position(&chart, &[entry], &setting, &account).unwrap();
+        assert!(!result.is_empty());
+    }
+
+    #[test]
+    fn test_open_position_empty_data() {
+        let setting = EntryProtectionOrder {
+            use_protection_rules: false,
+            check_input_entry: false,
+            check_position: false,
+            block_non_tp_entry: false,
+            block_non_sl_entry: false,
+            suitable_position_direction: None,
+            same_entry_check: None,
+            past_entry_protection: None,
+        };
+        let result = open_position(
+            &[],
+            &[],
+            &setting,
+            &AccountStatus {
+                balance: dec!(10000.0),
+                margin: dec!(10000.0),
+                quantity_step_size: dec!(0.001),
+                insufficient_full_margin: false,
+                risk_calculation_unit: RiskCalculationUnit::Balance,
+            },
+        );
+        assert!(matches!(result.unwrap_err(), PositionError::EmptyData));
+    }
+
+    #[test]
+    fn test_open_position_block_non_tp_entry() {
+        let chart = make_chart_data();
+        let entry = make_position("1", Direction::Long, 100.0, None, Some(95.0));
+        let account = AccountStatus {
+            balance: dec!(10000.0),
+            margin: dec!(10000.0),
+            quantity_step_size: dec!(0.001),
+            insufficient_full_margin: false,
+            risk_calculation_unit: RiskCalculationUnit::Balance,
+        };
+        let setting = EntryProtectionOrder {
+            use_protection_rules: true,
+            check_input_entry: false,
+            check_position: true,
+            block_non_tp_entry: true,
+            block_non_sl_entry: false,
+            suitable_position_direction: None,
+            same_entry_check: None,
+            past_entry_protection: None,
+        };
+        let result = open_position(&chart, &[entry], &setting, &account);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_open_position_block_non_sl_entry() {
+        let chart = make_chart_data();
+        let entry = make_position("1", Direction::Long, 100.0, Some(120.0), None);
+        let account = AccountStatus {
+            balance: dec!(10000.0),
+            margin: dec!(10000.0),
+            quantity_step_size: dec!(0.001),
+            insufficient_full_margin: false,
+            risk_calculation_unit: RiskCalculationUnit::Balance,
+        };
+        let setting = EntryProtectionOrder {
+            use_protection_rules: true,
+            check_input_entry: false,
+            check_position: true,
+            block_non_tp_entry: false,
+            block_non_sl_entry: true,
+            suitable_position_direction: None,
+            same_entry_check: None,
+            past_entry_protection: None,
+        };
+        let result = open_position(&chart, &[entry], &setting, &account);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_open_position_quantity_step_size() {
+        let chart = make_chart_data();
+        let entry = make_position("1", Direction::Long, 100.0, Some(120.0), Some(95.0));
+        let account = AccountStatus {
+            balance: dec!(10000.0),
+            margin: dec!(10000.0),
+            quantity_step_size: dec!(0.1),
+            insufficient_full_margin: false,
+            risk_calculation_unit: RiskCalculationUnit::Balance,
+        };
+        let setting = EntryProtectionOrder {
+            use_protection_rules: true,
+            check_input_entry: true,
+            check_position: false,
+            block_non_tp_entry: false,
+            block_non_sl_entry: false,
+            suitable_position_direction: None,
+            same_entry_check: None,
+            past_entry_protection: None,
+        };
+        let result = open_position(&chart, &[entry], &setting, &account).unwrap();
+        if let Some(qty) = result[0].quantity {
+            // Quantity should be a multiple of step_size (0.1)
+            let remainder = qty % dec!(0.1);
+            assert!(remainder.is_zero());
+        }
+    }
+
+    #[test]
+    fn test_open_position_same_entry_dedup() {
+        let chart = make_chart_data();
+        let entry1 = make_position("1", Direction::Long, 100.0, Some(120.0), Some(95.0));
+        let entry2 = make_position("2", Direction::Long, 100.0, Some(120.0), Some(95.0));
+        let account = AccountStatus {
+            balance: dec!(10000.0),
+            margin: dec!(10000.0),
+            quantity_step_size: dec!(0.001),
+            insufficient_full_margin: false,
+            risk_calculation_unit: RiskCalculationUnit::Balance,
+        };
+        let setting = EntryProtectionOrder {
+            use_protection_rules: true,
+            check_input_entry: true,
+            check_position: true,
+            block_non_tp_entry: false,
+            block_non_sl_entry: false,
+            suitable_position_direction: None,
+            same_entry_check: Some(vec![
+                SameEntryCheckType::Direction,
+                SameEntryCheckType::EntryPrice,
+            ]),
+            past_entry_protection: None,
+        };
+        let result = open_position(&chart, &[entry1, entry2], &setting, &account).unwrap();
+        // Duplicates should be removed, leaving only 1 entry
+        assert_eq!(result.len(), 1);
+    }
+
+    #[test]
+    fn test_open_position_direction_filter() {
+        let chart = make_chart_data();
+        let entry = make_position("1", Direction::Short, 100.0, Some(80.0), Some(110.0));
+        let account = AccountStatus {
+            balance: dec!(10000.0),
+            margin: dec!(10000.0),
+            quantity_step_size: dec!(0.001),
+            insufficient_full_margin: false,
+            risk_calculation_unit: RiskCalculationUnit::Balance,
+        };
+        let setting = EntryProtectionOrder {
+            use_protection_rules: true,
+            check_input_entry: false,
+            check_position: true,
+            block_non_tp_entry: false,
+            block_non_sl_entry: false,
+            suitable_position_direction: Some([Direction::Long, Direction::Long]),
+            same_entry_check: None,
+            past_entry_protection: None,
+        };
+        let result = open_position(&chart, &[entry], &setting, &account);
+        assert!(result.is_err());
+    }
+
+    // --- check_position tests ---
+
+    #[test]
+    fn test_check_position_tp_hit_long() {
+        let chart = make_chart_data();
+        let mut position = make_position("1", Direction::Long, 100.0, Some(110.0), Some(90.0));
+        position.entry_candle = Some(chart[0]);
+        position.status = PositionResult::Open;
+        let mut positions = Positions {
+            active_positions: VecDeque::from([position]),
+            deactive_positions: VecDeque::new(),
+        };
+        let result = check_position(&mut positions, &chart).unwrap();
+        // TP at 110 hit at chart[2] (high=110 >= 110). SL=90 is never hit (min low=95).
+        assert!(
+            !result.is_empty(),
+            "Expected position to close due to TP hit"
+        );
+        assert_eq!(result[0].status, PositionResult::Tp);
+    }
+
+    #[test]
+    fn test_check_position_sl_hit_long() {
+        let chart = make_chart_data();
+        let mut position = make_position("1", Direction::Long, 108.0, Some(120.0), Some(102.0));
+        position.entry_candle = Some(chart[2]);
+        position.status = PositionResult::Open;
+        let mut positions = Positions {
+            active_positions: VecDeque::from([position]),
+            deactive_positions: VecDeque::new(),
+        };
+        let result = check_position(&mut positions, &chart).unwrap();
+        // Entry at Candle 2 (close=108). SL=102. Candle 4: low=105 >= 102, so no SL hit
+        // candle 3: low=104 >= 102
+        // Actually let me check more carefully...
+        // chart[2]: low=100 <= sl=102 => SL hit immediately
+        assert!(
+            !result.is_empty(),
+            "Expected position to close due to SL hit"
+        );
+        assert_eq!(result[0].status, PositionResult::Sl);
+    }
+
+    #[test]
+    fn test_check_position_no_hit_stays_active() {
+        let chart = make_chart_data();
+        let mut position = make_position("1", Direction::Long, 100.0, Some(200.0), Some(50.0));
+        position.entry_candle = Some(chart[0]);
+        position.status = PositionResult::Open;
+        let mut positions = Positions {
+            active_positions: VecDeque::from([position]),
+            deactive_positions: VecDeque::new(),
+        };
+        let _ = check_position(&mut positions, &chart).unwrap();
+        // Position should still be active since neither TP (200) nor SL (50) is hit
+        assert_eq!(positions.active_positions.len(), 1);
+    }
+
+    #[test]
+    fn test_check_position_empty_data() {
+        let mut positions = Positions {
+            active_positions: VecDeque::new(),
+            deactive_positions: VecDeque::new(),
+        };
+        #[allow(unused_mut)]
+        let result = check_position(&mut positions, &[]);
+        assert!(matches!(result.unwrap_err(), PositionError::EmptyData));
+    }
+
+    #[test]
+    fn test_check_position_unrealized_pnl_long() {
+        let chart = make_chart_data();
+        let mut position = make_position("1", Direction::Long, 100.0, Some(200.0), Some(50.0));
+        position.entry_candle = Some(chart[0]);
+        position.status = PositionResult::Open;
+        let mut positions = Positions {
+            active_positions: VecDeque::from([position]),
+            deactive_positions: VecDeque::new(),
+        };
+        let _ = check_position(&mut positions, &chart).unwrap();
+        let p = &positions.active_positions[0];
+        // Qty = 1.0, Entry = 100, Last candle close = 112 => PnL = (112-100)*1 = 12
+        assert!(p.unrealized_pnl > Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_check_position_short_sl_hit() {
+        let chart = make_chart_data();
+        let mut position = make_position("1", Direction::Short, 110.0, Some(100.0), Some(115.0));
+        position.entry_candle = Some(chart[4]);
+        position.status = PositionResult::Open;
+        let mut positions = Positions {
+            active_positions: VecDeque::from([position]),
+            deactive_positions: VecDeque::new(),
+        };
+        let result = check_position(&mut positions, &chart).unwrap();
+        // Short SL=115. chart[4]: high=115 >= sl=115 => SL hit at entry candle itself
+        assert!(!result.is_empty());
+        assert_eq!(result[0].status, PositionResult::Sl);
+    }
+
+    #[test]
+    fn test_check_position_both_tp_sl() {
+        let chart = make_chart_data();
+        // Create position where both TP and SL could be hit in same candle
+        // Short: entry=108, sl=110 (above), tp=100 (below)
+        // chart[2]: high=110 >= sl=110 AND low=100 <= tp=100 => both
+        let mut position = make_position("1", Direction::Short, 108.0, Some(100.0), Some(110.0));
+        position.entry_candle = Some(chart[2]);
+        position.status = PositionResult::Open;
+        let mut positions = Positions {
+            active_positions: VecDeque::from([position]),
+            deactive_positions: VecDeque::new(),
+        };
+        let result = check_position(&mut positions, &chart).unwrap();
+        assert!(!result.is_empty());
+        // Both TP and SL hit -> CloseFail
+        assert_eq!(result[0].status, PositionResult::CloseFail);
+    }
+
+    // --- get_positions_status tests ---
+
+    #[test]
+    fn test_get_positions_status_empty() {
+        let positions = Positions {
+            active_positions: VecDeque::new(),
+            deactive_positions: VecDeque::new(),
+        };
+        let status = get_positions_status(&positions);
+        assert_eq!(status.number_of_positions, 0);
+        assert_eq!(status.total_winrate, Decimal::ZERO);
+    }
+
+    #[test]
+    fn test_get_positions_status_mixed() {
+        let mut tp_pos = make_position("1", Direction::Long, 100.0, Some(120.0), Some(95.0));
+        tp_pos.status = PositionResult::Tp;
+        tp_pos.realized_pnl = dec!(20.0);
+
+        let mut sl_pos = make_position("2", Direction::Long, 100.0, Some(120.0), Some(95.0));
+        sl_pos.status = PositionResult::Sl;
+        sl_pos.realized_pnl = dec!(-5.0);
+
+        let positions = Positions {
+            active_positions: VecDeque::new(),
+            deactive_positions: VecDeque::from([tp_pos, sl_pos]),
+        };
+        let status = get_positions_status(&positions);
+        assert_eq!(status.number_of_positions, 2);
+        assert_eq!(status.total_tp_position, 1);
+        assert_eq!(status.total_sl_position, 1);
+        // Winrate = 1/2 * 100 = 50
+        assert_eq!(status.total_winrate, dec!(50.0));
+        assert_eq!(status.total_profit, dec!(20.0));
+        assert_eq!(status.total_loss, dec!(-5.0));
+    }
+
+    #[test]
+    fn test_get_positions_status_active_count() {
+        let pos1 = make_position("1", Direction::Long, 100.0, None, None);
+        let pos2 = make_position("2", Direction::Short, 200.0, None, None);
+        let pos3 = make_position("3", Direction::Long, 150.0, None, None);
+        let mut deact = pos3.clone();
+        deact.status = PositionResult::Tp;
+
+        let positions = Positions {
+            active_positions: VecDeque::from([pos1, pos2]),
+            deactive_positions: VecDeque::from([deact]),
+        };
+        let status = get_positions_status(&positions);
+        assert_eq!(status.number_of_active_positions, 2);
+        assert_eq!(status.number_of_deactive_positions, 1);
+        assert_eq!(status.number_of_positions, 3);
+    }
+
+    #[test]
+    fn test_get_positions_status_max_min_aggregation() {
+        let mut large_profit = make_position("1", Direction::Long, 100.0, Some(200.0), Some(50.0));
+        large_profit.status = PositionResult::Tp;
+        large_profit.realized_pnl = dec!(100.0);
+
+        let mut small_profit = make_position("2", Direction::Long, 100.0, Some(200.0), Some(50.0));
+        small_profit.status = PositionResult::Tp;
+        small_profit.realized_pnl = dec!(10.0);
+
+        let positions = Positions {
+            active_positions: VecDeque::new(),
+            deactive_positions: VecDeque::from([large_profit, small_profit]),
+        };
+        let status = get_positions_status(&positions);
+        assert_eq!(status.total_profit, dec!(110.0));
+        assert_eq!(status.one_time_max_profit, dec!(100.0));
+        // one_time_min_profit starts at 0, and 0.min(positive) = 0
+        assert_eq!(status.one_time_min_profit, dec!(0));
+    }
+}

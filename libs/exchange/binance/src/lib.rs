@@ -40,7 +40,7 @@ impl From<reqwest::Error> for BinanceError {
     }
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum KlinesInterval {
     #[serde(rename = "1s")]
     Sec1,
@@ -157,4 +157,65 @@ pub async fn get_binance_klines_spot(
         "Klines data parsed successfully"
     );
     Ok(klines)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_klines_interval_display() {
+        assert_eq!(KlinesInterval::Sec1.to_string(), "1s");
+        assert_eq!(KlinesInterval::Min1.to_string(), "1m");
+        assert_eq!(KlinesInterval::Min3.to_string(), "3m");
+        assert_eq!(KlinesInterval::Min5.to_string(), "5m");
+        assert_eq!(KlinesInterval::Min15.to_string(), "15m");
+        assert_eq!(KlinesInterval::Min30.to_string(), "30m");
+        assert_eq!(KlinesInterval::Hour1.to_string(), "1h");
+        assert_eq!(KlinesInterval::Hour2.to_string(), "2h");
+        assert_eq!(KlinesInterval::Hour4.to_string(), "4h");
+        assert_eq!(KlinesInterval::Hour6.to_string(), "6h");
+        assert_eq!(KlinesInterval::Hour8.to_string(), "8h");
+        assert_eq!(KlinesInterval::Hour12.to_string(), "12h");
+        assert_eq!(KlinesInterval::Day1.to_string(), "1d");
+        assert_eq!(KlinesInterval::Day3.to_string(), "3d");
+        assert_eq!(KlinesInterval::Week1.to_string(), "1w");
+        assert_eq!(KlinesInterval::Month1.to_string(), "1M");
+    }
+
+    #[test]
+    fn test_klines_interval_serde_roundtrip() {
+        let variants = [
+            KlinesInterval::Sec1,
+            KlinesInterval::Min1,
+            KlinesInterval::Min3,
+            KlinesInterval::Min5,
+            KlinesInterval::Min15,
+            KlinesInterval::Min30,
+            KlinesInterval::Hour1,
+            KlinesInterval::Hour2,
+            KlinesInterval::Hour4,
+            KlinesInterval::Hour6,
+            KlinesInterval::Hour8,
+            KlinesInterval::Hour12,
+            KlinesInterval::Day1,
+            KlinesInterval::Day3,
+            KlinesInterval::Week1,
+            KlinesInterval::Month1,
+        ];
+        for variant in variants {
+            let serialized = serde_json::to_string(&variant).unwrap();
+            let deserialized: KlinesInterval = serde_json::from_str(&serialized).unwrap();
+            assert_eq!(variant, deserialized);
+        }
+    }
+
+    #[test]
+    fn test_binance_error_display() {
+        let err = BinanceError::Parse("test error".to_string());
+        assert_eq!(err.to_string(), "Data parsing error: test error");
+
+        let err = BinanceError::Api("bad symbol".to_string());
+        assert_eq!(err.to_string(), "Binance API error: bad symbol");
+    }
 }
