@@ -25,9 +25,7 @@ pub fn calculate_rma(
     let inv_alpha = 1.0 - alpha;
 
     // First Period
-    for _ in 0..(setting.period - 1) {
-        rma.push(0.0);
-    }
+    rma.extend(std::iter::repeat_n(0.0, setting.period - 1));
 
     let mut last_rma: f64 =
         candle_data.iter().take(setting.period).sum::<f64>() / setting.period as f64;

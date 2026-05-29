@@ -24,9 +24,7 @@ pub fn calculate_smma(
     let mut prev_smma: f64;
 
     // First Period
-    for _ in 0..(setting.period - 1) {
-        smma.push(0.0);
-    }
+    smma.extend(std::iter::repeat_n(0.0, setting.period - 1));
 
     // First SMMA
     prev_smma = candle_data.iter().take(setting.period).sum::<f64>() / setting.period as f64;

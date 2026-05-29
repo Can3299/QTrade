@@ -26,9 +26,7 @@ pub fn calculate_ema(
     let inv_alpha = 1.0 - alpha;
 
     // First Period
-    for _ in 0..(setting.period - 1) {
-        ema.push(0.0);
-    }
+    ema.extend(std::iter::repeat_n(0.0, setting.period - 1));
 
     // First EMA
     let mut last_ema: f64 =

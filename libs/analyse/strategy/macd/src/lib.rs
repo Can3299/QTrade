@@ -116,25 +116,27 @@ pub fn find_entry_macd(
         .ok_or(MacdError::CalculationError)?;
     let create_position =
         |direction: Direction, analyzed_candle: &Kline, current_idx: usize| -> Position {
-            let mut entry = Position::default();
-            entry.id = Uuid::new_v4().to_string();
-            entry.direction = direction;
-            entry.order_type = OrderType::Market;
-            entry.status = PositionResult::Pending;
-            entry.entry_price = last_candle_open;
-            entry.exit_price = None;
-            entry.risk_reward_ratio = Some([
-                setting.risk_reward_radio_percentage[0] / dec!(100.0),
-                setting.risk_reward_radio_percentage[1] / dec!(100.0),
-            ]);
-            entry.create_time = last_candle.open_time;
-            entry.open_time = None;
-            entry.close_time = None;
-            entry.entry_candle = Some(*last_candle);
-            entry.analyzed_candle = Some(*analyzed_candle);
-            entry.exit_candle = None;
-            entry.strategy_name = String::from("S_MACD");
-            entry.position_note = String::from("");
+            let mut entry = Position {
+                id: Uuid::new_v4().to_string(),
+                direction,
+                order_type: OrderType::Market,
+                status: PositionResult::Pending,
+                entry_price: last_candle_open,
+                exit_price: None,
+                risk_reward_ratio: Some([
+                    setting.risk_reward_radio_percentage[0] / dec!(100.0),
+                    setting.risk_reward_radio_percentage[1] / dec!(100.0),
+                ]),
+                create_time: last_candle.open_time,
+                open_time: None,
+                close_time: None,
+                entry_candle: Some(*last_candle),
+                analyzed_candle: Some(*analyzed_candle),
+                exit_candle: None,
+                strategy_name: String::from("S_MACD"),
+                position_note: String::from(""),
+                ..Default::default()
+            };
 
             // SL Price
             for sl_index in (0..=current_idx).rev() {
@@ -312,6 +314,7 @@ pub fn find_entry_macd(
 
 #[cfg(feature = "strategy_test")]
 #[instrument(level = "info", skip_all, ret)]
+#[allow(clippy::too_many_arguments)]
 pub fn backtest_macd(
     chart_data: &[Kline],
     setting_wf: &SettingWf,

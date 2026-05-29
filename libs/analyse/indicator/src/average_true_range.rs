@@ -43,51 +43,40 @@ pub fn calculate_atr(
         return Err(IndicatorError::ImproperDataLength);
     }
 
-    let average_true_range: Vec<f64>;
     let true_range: Vec<f64> = calculate_tr(candle_close, candle_high, candle_low)?;
 
-    match setting.smooth_engine {
-        SmoothEngine::SMA => {
-            average_true_range = calculate_sma(
-                &true_range,
-                &SettingSma {
-                    period: setting.period,
-                },
-            )?
-        }
-        SmoothEngine::SMMA => {
-            average_true_range = calculate_smma(
-                &true_range,
-                &SettingSmma {
-                    period: setting.period,
-                },
-            )?
-        }
-        SmoothEngine::EMA => {
-            average_true_range = calculate_ema(
-                &true_range,
-                &SettingEma {
-                    period: setting.period,
-                },
-            )?
-        }
-        SmoothEngine::RMA => {
-            average_true_range = calculate_rma(
-                &true_range,
-                &SettingRma {
-                    period: setting.period,
-                },
-            )?
-        }
-        SmoothEngine::WMA => {
-            average_true_range = calculate_wma(
-                &true_range,
-                &SettingWma {
-                    period: setting.period,
-                },
-            )?
-        }
-    }
+    let average_true_range: Vec<f64> = match setting.smooth_engine {
+        SmoothEngine::SMA => calculate_sma(
+            &true_range,
+            &SettingSma {
+                period: setting.period,
+            },
+        )?,
+        SmoothEngine::SMMA => calculate_smma(
+            &true_range,
+            &SettingSmma {
+                period: setting.period,
+            },
+        )?,
+        SmoothEngine::EMA => calculate_ema(
+            &true_range,
+            &SettingEma {
+                period: setting.period,
+            },
+        )?,
+        SmoothEngine::RMA => calculate_rma(
+            &true_range,
+            &SettingRma {
+                period: setting.period,
+            },
+        )?,
+        SmoothEngine::WMA => calculate_wma(
+            &true_range,
+            &SettingWma {
+                period: setting.period,
+            },
+        )?,
+    };
 
     Ok(average_true_range)
 }

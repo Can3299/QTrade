@@ -24,9 +24,7 @@ pub fn calculate_sma(
     let mut current_window_sum: f64 = candle_data[..setting.period].iter().sum();
 
     // First Period
-    for _ in 0..(setting.period - 1) {
-        sma.push(0.0);
-    }
+    sma.extend(std::iter::repeat_n(0.0, setting.period - 1));
 
     // First SMA
     sma.push(current_window_sum / setting.period as f64);

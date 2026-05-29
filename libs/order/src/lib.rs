@@ -285,11 +285,10 @@ pub fn open_position(
             }
 
             if let (Some(tp), Some(sl)) = (p.tp_price, p.sl_price) {
-                let status: bool;
-                match p.direction {
-                    Direction::Long => status = p.entry_price < tp && p.entry_price > sl,
-                    Direction::Short => status = p.entry_price > tp && p.entry_price < sl,
-                }
+                let status: bool = match p.direction {
+                    Direction::Long => p.entry_price < tp && p.entry_price > sl,
+                    Direction::Short => p.entry_price > tp && p.entry_price < sl,
+                };
 
                 if !status {
                     found_improper_data = true;

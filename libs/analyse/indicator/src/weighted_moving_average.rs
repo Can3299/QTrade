@@ -24,9 +24,7 @@ pub fn calculate_wma(
     let weight_sum: f64 = (setting.period as f64) * ((setting.period as f64) + 1.0) / 2.0;
 
     // First Period
-    for _ in 0..(setting.period - 1) {
-        wma.push(0.0);
-    }
+    wma.extend(std::iter::repeat_n(0.0, setting.period - 1));
 
     for window in candle_data.windows(setting.period) {
         let weighted_sum: f64 = window
