@@ -1,26 +1,33 @@
 use core::fmt;
 use std::env;
-use std::process::ExitCode;
+use std::error::Error;
 
-use tracing_subscriber;
-use tracing::{debug, error, info, level_filters::LevelFilter, trace, warn};
+use chrono::{Datelike, Local};
 use rand::{RngExt, rngs::ThreadRng};
 use reqwest::{
-    Client, Error,
+    Client,
     header::{COOKIE, USER_AGENT},
 };
 use scraper::{Html, Selector};
-use chrono::{Datelike, Local};
-use serde;
-use serde_json;
+use tracing::{debug, error, info, level_filters::LevelFilter, trace, warn};
+
+#[derive(Debug)]
+struct ScriptError(String);
+
+impl fmt::Display for ScriptError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl std::error::Error for ScriptError {}
 
 const APP_NAME: &str = env!("CARGO_PKG_NAME");
 const APP_DESCRIPTION: &str = env!("CARGO_PKG_DESCRIPTION");
 const APP_AUTHORS: &str = env!("CARGO_PKG_AUTHORS");
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-#[derive(Debug)]
-#[derive(serde::Serialize)]
+#[derive(Debug, serde::Serialize)]
 enum NewsImpact {
     NonEconomic,
     LowImpact,
@@ -36,12 +43,11 @@ impl fmt::Display for NewsImpact {
             NewsImpact::HighImpact => "High-Impact",
         };
 
-        return write!(f, "{}", s);
+        write!(f, "{}", s)
     }
 }
 
-#[derive(Debug)]
-#[derive(serde::Serialize)]
+#[derive(Debug, serde::Serialize)]
 struct CalendarEvent {
     time: String,
     currency: String,
@@ -65,11 +71,11 @@ fn get_random_user_agent(rng: &mut ThreadRng) -> &str {
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3.1 Safari/605.1.15", // Saferi-MacOS
     ];
 
-    return user_agents[rng.random_range(0..user_agents.len())];
+    user_agents[rng.random_range(0..user_agents.len())]
 }
 
 #[tokio::main]
-async fn main() -> ExitCode {
+async fn main() -> Result<(), Box<dyn Error>> {
     let log_level: LevelFilter;
     if let Ok(level) = env::var("LOG_LEVEL") {
         match level.to_uppercase().as_str() {
@@ -80,17 +86,16 @@ async fn main() -> ExitCode {
             "WARN" => log_level = LevelFilter::WARN,
             "ERROR" => log_level = LevelFilter::ERROR,
             _ => {
-                eprintln!("Log level is not suitable use: \"OFF\" \"TRACE\" \"DEBUG\" \"INFO\" \"WARN\" \"ERROR\"");
-                std::process::exit(1);
+                return Err(Box::new(ScriptError(format!(
+                    "Log level \"{}\" is not suitable. Valid: OFF, TRACE, DEBUG, INFO, WARN, ERROR",
+                    level
+                ))) as Box<dyn Error>);
             }
         }
     } else {
         log_level = LevelFilter::INFO;
     }
-    tracing_subscriber::fmt()
-        .with_max_level(log_level)
-        .init();
-
+    tracing_subscriber::fmt().with_max_level(log_level).init();
 
     // Parameters
     enum NearDay {
@@ -121,11 +126,12 @@ async fn main() -> ExitCode {
         JsNormal,
         JsPretty,
     }
-    let mut news_date: NewsDate;
+    let news_date: NewsDate;
     let mut news_type: NewsType = NewsType::All;
     let mut min_news_impact: NewsImpact = NewsImpact::NonEconomic;
     let mut return_format: ReturnFormat = ReturnFormat::Normal;
-    let financial_news_base_url: String = String::from("https://www.forexfactory.com/calendar?day=");
+    let financial_news_base_url: String =
+        String::from("https://www.forexfactory.com/calendar?day=");
 
     // Get Parameters
     {
@@ -146,7 +152,7 @@ async fn main() -> ExitCode {
         let mut temp_news_date: Option<NewsDate> = None;
 
         let mut i: usize = 1; // Pass App Name
-        while i <= args.len() - 1 {
+        while i < args.len() {
             let arg: &String = &args[i];
             let next_arg: Option<&String> = args.get(i + 1);
 
@@ -162,12 +168,21 @@ async fn main() -> ExitCode {
                                 temp_news_date = Some(NewsDate::Period(num));
 
                                 if args[i + 2].starts_with("-") {
-                                    error!(param = "News Date Enum", "Failed to get parameter value");
+                                    error!(
+                                        param = "News Date Enum",
+                                        "Failed to get parameter value"
+                                    );
                                     operation_succesful = false;
                                 } else {
                                     match time_arg.to_lowercase().as_str() {
-                                        "past" => temp_news_date = Some(NewsDate::Specific(NewsType::Past)),
-                                        "future" => temp_news_date = Some(NewsDate::Specific(NewsType::Future)),
+                                        "past" => {
+                                            temp_news_date =
+                                                Some(NewsDate::Specific(NewsType::Past))
+                                        }
+                                        "future" => {
+                                            temp_news_date =
+                                                Some(NewsDate::Specific(NewsType::Future))
+                                        }
                                         _ => {
                                             error!(value = ?time_arg, param = "News Date", "No suitable enum found for parameter");
                                             operation_succesful = false;
@@ -176,9 +191,15 @@ async fn main() -> ExitCode {
                                 }
                             } else {
                                 match next_arg.to_lowercase().as_str() {
-                                    "yesterday" => temp_news_date = Some(NewsDate::Simple(NearDay::Yesterday)),
-                                    "today" => temp_news_date = Some(NewsDate::Simple(NearDay::Today)),
-                                    "Tomorrow" => temp_news_date = Some(NewsDate::Simple(NearDay::Tomorrow)),
+                                    "yesterday" => {
+                                        temp_news_date = Some(NewsDate::Simple(NearDay::Yesterday))
+                                    }
+                                    "today" => {
+                                        temp_news_date = Some(NewsDate::Simple(NearDay::Today))
+                                    }
+                                    "tomorrow" => {
+                                        temp_news_date = Some(NewsDate::Simple(NearDay::Tomorrow))
+                                    }
                                     _ => {
                                         error!(value = ?next_arg, param = "News Date", "No suitable enum found for parameter");
                                         operation_succesful = false;
@@ -264,7 +285,6 @@ async fn main() -> ExitCode {
                         error!("Failed to get next argument for parameter");
                         operation_succesful = false;
                     }
-
                 }
                 "-h" | "--help" => {
                     println!("{}", help_page);
@@ -272,7 +292,6 @@ async fn main() -> ExitCode {
                 _ => {
                     warn!(?arg, "Unknown parameter");
                 }
-
             }
 
             i += 1;
@@ -283,25 +302,28 @@ async fn main() -> ExitCode {
             if !args.iter().any(|arg| arg == "-h" || arg == "--help") {
                 print!("{}", help_page);
             }
-
-            std::process::exit(1);
+            return Err(Box::new(ScriptError("Operation failed".to_string())) as Box<dyn Error>);
         } else {
             if !args.iter().any(|arg| arg == "-h" || arg == "--help") {
-                news_date = temp_news_date.unwrap_or_else(|| {
-                    error!(param = "News Date", "Required parameter not provided");
-                    if !args.iter().any(|arg| arg == "-h" || arg == "--help") {
-                        print!("{}", help_page);
+                news_date = match temp_news_date {
+                    Some(date) => date,
+                    None => {
+                        error!(param = "News Date", "Required parameter not provided");
+                        if !args.iter().any(|arg| arg == "-h" || arg == "--help") {
+                            print!("{}", help_page);
+                        }
+                        return Err(Box::new(ScriptError(
+                            "Required parameter not provided".to_string(),
+                        )) as Box<dyn Error>);
                     }
-                    std::process::exit(1);
-                });
+                };
             } else {
-                return ExitCode::SUCCESS;
+                return Ok(());
             }
         }
         trace!("The parameters were checked successfully");
         debug!("Parameters Received");
     }
-
 
     let financial_news_url: String;
     let mut rng: ThreadRng = rand::rng();
@@ -311,36 +333,52 @@ async fn main() -> ExitCode {
             NewsDate::Simple(day) => {
                 let mut target_date: chrono::DateTime<Local> = Local::now();
                 let month_list: [&str; 12] = [
-                    "jan", "feb", "mar", "apr", "may", "jun",
-                    "jul", "aug", "sep", "oct", "nov", "dec"
+                    "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov",
+                    "dec",
                 ];
 
                 match day {
                     NearDay::Yesterday => {
-                        target_date = target_date - chrono::Duration::days(1);
-                    },
+                        target_date -= chrono::Duration::days(1);
+                    }
                     NearDay::Today => {
                         // Date is already today
-                    },
+                    }
                     NearDay::Tomorrow => {
-                        target_date = target_date + chrono::Duration::days(1);
-                    },
+                        target_date += chrono::Duration::days(1);
+                    }
                 }
-                
+
                 let month_idx: usize = (target_date.month() - 1) as usize;
                 let current_month_short = month_list.get(month_idx).unwrap_or(&"unknown");
 
-                financial_news_url = format!("{}{}{}.{}", financial_news_base_url, current_month_short, target_date.day(), target_date.year());
+                financial_news_url = format!(
+                    "{}{}{}.{}",
+                    financial_news_base_url,
+                    current_month_short,
+                    target_date.day(),
+                    target_date.year()
+                );
                 info!(%financial_news_url, "Fetching financial news");
             }
             _ => {
-                let period: u8 = match news_date {
+                let _period: u8 = match news_date {
                     NewsDate::Period(p) => p,
-                    _ => std::process::exit(1),
+                    _ => {
+                        return Err(
+                            Box::new(ScriptError("Unsupported news date type".to_string()))
+                                as Box<dyn Error>,
+                        );
+                    }
                 };
-                let time: NewsType = match news_date {
+                let _time: NewsType = match news_date {
                     NewsDate::Specific(s) => s,
-                    _ => std::process::exit(1),
+                    _ => {
+                        return Err(
+                            Box::new(ScriptError("Unsupported news date type".to_string()))
+                                as Box<dyn Error>,
+                        );
+                    }
                 };
 
                 financial_news_url = String::from("");
@@ -348,11 +386,10 @@ async fn main() -> ExitCode {
         }
     }
 
-
     // Get Webpage
     let client: Client = Client::new();
     let web_page: String = client
-        .get(financial_news_url)
+        .get(&financial_news_url)
         .header(USER_AGENT, get_random_user_agent(&mut rng))
         .header(
             COOKIE,
@@ -360,37 +397,50 @@ async fn main() -> ExitCode {
         )
         .send()
         .await
-        .unwrap()
+        .map_err(|e| ScriptError(format!("Failed to fetch URL: {}", e)))?
         .text()
         .await
-        .unwrap();
+        .map_err(|e| ScriptError(format!("Failed to read response body: {}", e)))?;
 
     let document: Html = Html::parse_document(&web_page);
-    let row_selector: Selector = Selector::parse("tr.calendar__row:not(.calendar__row--day-breaker)").unwrap();
+    let row_selector: Selector =
+        Selector::parse("tr.calendar__row:not(.calendar__row--day-breaker)")
+            .map_err(|e| ScriptError(format!("Failed to parse row selector: {}", e)))?;
+
+    let time_selector: Selector = Selector::parse(".calendar__time")
+        .map_err(|e| ScriptError(format!("Failed to parse time selector: {}", e)))?;
+    let currency_selector: Selector = Selector::parse(".calendar__currency")
+        .map_err(|e| ScriptError(format!("Failed to parse currency selector: {}", e)))?;
+    let impact_icon_selector: Selector = Selector::parse(".calendar__impact .icon")
+        .map_err(|e| ScriptError(format!("Failed to parse impact selector: {}", e)))?;
+    let event_title_selector: Selector = Selector::parse(".calendar__event-title")
+        .map_err(|e| ScriptError(format!("Failed to parse event title selector: {}", e)))?;
+    let actual_selector: Selector = Selector::parse(".calendar__actual span")
+        .map_err(|e| ScriptError(format!("Failed to parse actual selector: {}", e)))?;
+    let forecast_selector: Selector = Selector::parse(".calendar__forecast span")
+        .map_err(|e| ScriptError(format!("Failed to parse forecast selector: {}", e)))?;
+    let previous_selector: Selector = Selector::parse(".calendar__previous span")
+        .map_err(|e| ScriptError(format!("Failed to parse previous selector: {}", e)))?;
 
     let mut events: Vec<CalendarEvent> = Vec::new();
 
     for row in document.select(&row_selector) {
-        // Select each cell according to its class name.
         let event = CalendarEvent {
-            // Time
             time: row
-                .select(&Selector::parse(".calendar__time").unwrap())
+                .select(&time_selector)
                 .next()
                 .map(|el| el.text().collect())
                 .unwrap_or_default(),
 
-            // Currency
             currency: row
-                .select(&Selector::parse(".calendar__currency").unwrap())
+                .select(&currency_selector)
                 .next()
                 .map(|el| el.text().collect())
                 .unwrap_or_default(),
 
-            // Impact
             impact: {
                 let class_data: Vec<&str> = row
-                    .select(&Selector::parse(".calendar__impact .icon").unwrap())
+                    .select(&impact_icon_selector)
                     .next()
                     .and_then(|el| el.value().attr("class"))
                     .unwrap_or("")
@@ -412,30 +462,26 @@ async fn main() -> ExitCode {
                 result
             },
 
-            // Event Title
             event_title: row
-                .select(&Selector::parse(".calendar__event-title").unwrap())
+                .select(&event_title_selector)
                 .next()
                 .map(|el| el.text().collect())
                 .unwrap_or_default(),
 
-            // Actual
             actual: row
-                .select(&Selector::parse(".calendar__actual span").unwrap())
+                .select(&actual_selector)
                 .next()
                 .map(|el| el.text().collect())
                 .unwrap_or_default(),
 
-            // Forecast
             forecast: row
-                .select(&Selector::parse(".calendar__forecast span").unwrap())
+                .select(&forecast_selector)
                 .next()
                 .map(|el| el.text().collect())
                 .unwrap_or_default(),
 
-            // Previous
             previous: row
-                .select(&Selector::parse(".calendar__previous span").unwrap())
+                .select(&previous_selector)
                 .next()
                 .map(|el| el.text().take(1).collect())
                 .unwrap_or_default(),
@@ -444,41 +490,48 @@ async fn main() -> ExitCode {
         events.push(event);
     }
 
-
     match return_format {
         ReturnFormat::Normal => {
             println!("Time Currency Impact  Event Title  Actual Forecast Previous");
             for event in events {
-                println!("{} {} {}  {}  {} {} {}", event.time, event.currency, event.impact, event.event_title, event.actual, event.forecast, event.previous);
+                println!(
+                    "{} {} {}  {}  {} {} {}",
+                    event.time,
+                    event.currency,
+                    event.impact,
+                    event.event_title,
+                    event.actual,
+                    event.forecast,
+                    event.previous
+                );
             }
         }
         ReturnFormat::CSV => {
             println!("time, currency, impact, event_title, actual, forecast, previous");
             for event in events {
-                println!("{}, {}, {}, {}, {}, {}, {}", event.time, event.currency, event.impact, event.event_title, event.actual, event.forecast, event.previous);
+                println!(
+                    "{}, {}, {}, {}, {}, {}, {}",
+                    event.time,
+                    event.currency,
+                    event.impact,
+                    event.event_title,
+                    event.actual,
+                    event.forecast,
+                    event.previous
+                );
             }
         }
         ReturnFormat::JsNormal => {
-            let js_string: String = match serde_json::to_string(&events) {
-                Ok(js) => js,
-                Err(e) => {
-                    error!(?e, "Failed to serialize data to JSON");
-                    std::process::exit(2);
-                }
-            };
+            let js_string: String = serde_json::to_string(&events)
+                .map_err(|e| ScriptError(format!("JSON serialization error: {}", e)))?;
             println!("{}", js_string);
         }
         ReturnFormat::JsPretty => {
-                let js_string: String = match serde_json::to_string_pretty(&events) {
-                Ok(js) => js,
-                Err(e) => {
-                    error!(?e, "Failed to serialize data to JSON");
-                    std::process::exit(2);
-                }
-            };
+            let js_string: String = serde_json::to_string_pretty(&events)
+                .map_err(|e| ScriptError(format!("JSON serialization error: {}", e)))?;
             println!("{}", js_string);
         }
     }
 
-    return ExitCode::SUCCESS;
+    Ok(())
 }

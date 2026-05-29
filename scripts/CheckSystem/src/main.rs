@@ -3,8 +3,8 @@ use std::process::Command;
 
 fn main() -> io::Result<()> {
     // Set the terminal to raw mode
-    Command::new("stty").arg("raw").status().unwrap();
-    Command::new("stty").arg("-echo").status().unwrap();
+    Command::new("stty").arg("raw").status()?;
+    Command::new("stty").arg("-echo").status()?;
 
     println!("Press Any Key (Press \'q\' for Exit)...");
 
@@ -32,8 +32,8 @@ fn main() -> io::Result<()> {
     }
 
     // Adjust the terminal to normal while exiting.
-    Command::new("stty").arg("sane").status().unwrap();
-    Command::new("stty").arg("echo").status().unwrap();
+    Command::new("stty").arg("sane").status()?;
+    Command::new("stty").arg("echo").status()?;
 
     Ok(())
 }

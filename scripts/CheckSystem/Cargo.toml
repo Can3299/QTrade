@@ -1,3 +1,5 @@
+[workspace]
+
 [package]
 name = "CheckSystem"
 version = "0.1.0"

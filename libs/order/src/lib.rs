@@ -371,8 +371,14 @@ pub fn check_position(
     let mut newly_closed_positions: Vec<Position> = Vec::new();
     let mut still_active_positions: VecDeque<Position> =
         VecDeque::with_capacity(positions.active_positions.len());
+    let mut has_error: bool = false;
 
     while let Some(mut position) = positions.active_positions.pop_front() {
+        if has_error {
+            still_active_positions.push_back(position);
+            continue;
+        }
+
         let mut is_closed: bool = false;
 
         // Find enry_candle index
@@ -384,10 +390,30 @@ pub fn check_position(
 
         if let Some(idx) = start_idx {
             for candle in &chart_data[idx..] {
-                let candle_close: Decimal =
-                    Decimal::from_f64(candle.close).unwrap_or(Decimal::ZERO);
-                let candle_high: Decimal = Decimal::from_f64(candle.high).unwrap_or(Decimal::ZERO);
-                let candle_low: Decimal = Decimal::from_f64(candle.low).unwrap_or(Decimal::ZERO);
+                let candle_close: Decimal = match Decimal::from_f64(candle.close) {
+                    Some(v) => v,
+                    None => {
+                        warn!(close = ?candle.close, "Invalid close price in candle data");
+                        has_error = true;
+                        break;
+                    }
+                };
+                let candle_high: Decimal = match Decimal::from_f64(candle.high) {
+                    Some(v) => v,
+                    None => {
+                        warn!(high = ?candle.high, "Invalid high price in candle data");
+                        has_error = true;
+                        break;
+                    }
+                };
+                let candle_low: Decimal = match Decimal::from_f64(candle.low) {
+                    Some(v) => v,
+                    None => {
+                        warn!(low = ?candle.low, "Invalid low price in candle data");
+                        has_error = true;
+                        break;
+                    }
+                };
 
                 position.unrealized_pnl = match position.direction {
                     Direction::Long => (candle_close - position.entry_price) * position.quantity,
@@ -438,6 +464,11 @@ pub fn check_position(
             }
         }
 
+        if has_error {
+            still_active_positions.push_back(position);
+            continue;
+        }
+
         if is_closed {
             newly_closed_positions.push(position.clone());
             positions.deactive_positions.push_back(position);
@@ -446,7 +477,12 @@ pub fn check_position(
         }
     }
 
+    still_active_positions.extend(positions.active_positions.drain(..));
     positions.active_positions = still_active_positions;
+
+    if has_error {
+        return Err(PositionError::ImproperData);
+    }
 
     if !newly_closed_positions.is_empty() {
         debug!(

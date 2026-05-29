@@ -1,10 +1,22 @@
 use std::env;
-use std::process::ExitCode;
+use std::error::Error;
+use std::fmt;
 
 use tracing_subscriber;
 use tracing::{trace, debug, info, warn, error, level_filters::LevelFilter};
 use serde_json;
 use binance_api;
+
+#[derive(Debug)]
+struct ScriptError(String);
+
+impl fmt::Display for ScriptError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl Error for ScriptError {}
 
 
 const APP_NAME: &str = env!("CARGO_PKG_NAME");
@@ -14,7 +26,7 @@ const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 
 #[tokio::main]
-async fn main() -> ExitCode {
+async fn main() -> Result<(), Box<dyn Error>> {
     let log_level = match env::var("LOG_LEVEL") {
         Ok(level) => match level.to_uppercase().as_str() {
             "OFF" => LevelFilter::OFF,
@@ -23,10 +35,10 @@ async fn main() -> ExitCode {
             "INFO" => LevelFilter::INFO,
             "WARN" => LevelFilter::WARN,
             "ERROR" => LevelFilter::ERROR,
-            _ => {
-                eprintln!("Invalid LOG_LEVEL: \"{}\". Valid: OFF, TRACE, DEBUG, INFO, WARN, ERROR", level);
-                std::process::exit(1);
-            }
+            _ => return Err(Box::new(ScriptError(format!(
+                "Invalid LOG_LEVEL: \"{}\". Valid: OFF, TRACE, DEBUG, INFO, WARN, ERROR",
+                level
+            )))),
         },
         Err(_) => LevelFilter::INFO,
     };
@@ -120,31 +132,37 @@ r##"// -E / --exchange  <string>
                 }
 
             } else if arg == "--data-amount" || arg == "-DA" {
-                if next_arg.starts_with("-") || next_arg.trim().parse::<i32>().is_err() {
-                    error!("Failed to get \"Data Amount\" from the paramters or failed to convert data");
-                    operation_succesful = false;
-                } else {
-                    data_amount = Some(next_arg.trim().parse::<i32>().unwrap());
-                    i += 1;
+                if next_arg.starts_with("-") {
+                    return Err(Box::new(ScriptError(
+                        "Failed to get \"Data Amount\" from the parameters".to_string(),
+                    )));
                 }
+                data_amount = Some(next_arg.trim().parse::<i32>().map_err(|e| {
+                    Box::new(ScriptError(format!("Failed to parse data amount: {}", e)))
+                })?);
+                i += 1;
 
             } else if arg == "--start-time" || arg == "-ST" {
-                if next_arg.starts_with("-") || next_arg.trim().parse::<i64>().is_err() {
-                    error!("Failed to get \"Start Time\" from the paramters or failed to convert data");
-                    operation_succesful = false;
-                } else {
-                    data_start_time = Some(next_arg.trim().parse::<i64>().unwrap());
-                    i += 1;
+                if next_arg.starts_with("-") {
+                    return Err(Box::new(ScriptError(
+                        "Failed to get \"Start Time\" from the parameters".to_string(),
+                    )));
                 }
+                data_start_time = Some(next_arg.trim().parse::<i64>().map_err(|e| {
+                    Box::new(ScriptError(format!("Failed to parse start time: {}", e)))
+                })?);
+                i += 1;
 
             } else if arg == "--end-time" || arg == "-ET" {
-                if next_arg.starts_with("-") || next_arg.trim().parse::<i64>().is_err() {
-                    error!("Failed to get \"End Time\" from the paramters or failed to convert data");
-                    operation_succesful = false;
-                } else {
-                    data_end_time = Some(next_arg.trim().parse::<i64>().unwrap());
-                    i += 1;
+                if next_arg.starts_with("-") {
+                    return Err(Box::new(ScriptError(
+                        "Failed to get \"End Time\" from the parameters".to_string(),
+                    )));
                 }
+                data_end_time = Some(next_arg.trim().parse::<i64>().map_err(|e| {
+                    Box::new(ScriptError(format!("Failed to parse end time: {}", e)))
+                })?);
+                i += 1;
 
             } else if arg == "--format" {
                 if next_arg.starts_with("-") {
@@ -229,7 +247,7 @@ r##"// -E / --exchange  <string>
 
             if !operation_succesful {
                 println!("{}", help_page);
-                std::process::exit(1);
+                return Err(Box::new(ScriptError("Operation failed".to_string())));
             }
             i += 1;
         }
@@ -238,30 +256,27 @@ r##"// -E / --exchange  <string>
 
         // Check Configuration
         if !args.contains(&"--help".to_string()) && !args.contains(&"-h".to_string()) {
-            let mut any_error: bool = false;
             if exchange.is_none() {
-                error!("Please set \"Exchange\" with parameters");
-                any_error = true;
+                return Err(Box::new(ScriptError(
+                    "Please set \"Exchange\" with parameters".to_string(),
+                )));
             }
 
             if timeframe.is_none() {
-                error!("Please set \"Timeframe\" with parameters");
-                any_error = true;
+                return Err(Box::new(ScriptError(
+                    "Please set \"Timeframe\" with parameters".to_string(),
+                )));
             }
 
             if data_amount.is_none() && (data_start_time.is_none() || data_end_time.is_none()) {
-                error!("Please set \"Data Amount\" or \"Data Start Time\" and \"Data End Time\" with parameters");
-                any_error = true;
-            }
-
-
-            if any_error {
-                println!("{}", help_page);
-                std::process::exit(1);
+                return Err(Box::new(ScriptError(
+                    "Please set \"Data Amount\" or \"Data Start Time\" and \"Data End Time\" with parameters"
+                        .to_string(),
+                )));
             }
         } else {
             println!("{}", help_page);
-            return ExitCode::SUCCESS;
+            return Ok(());
         }
         trace!("The parameters were checked successfully");
         debug!("Parameters Received");
@@ -269,7 +284,22 @@ r##"// -E / --exchange  <string>
     }
 
 
-    let data: binance_api::ReturnDataType  = binance_api::get_binance_klines_spot(exchange.unwrap(), timeframe.unwrap(), data_amount, data_start_time, data_end_time, binance_api::DataStruct { data_type: binance_api::DataType::Simple, data_format: binance_api::DataFormat::Normal }).await.unwrap();
+    let exchange = exchange.ok_or_else(|| Box::new(ScriptError("Exchange not set".to_string())))?;
+    let timeframe = timeframe.ok_or_else(|| Box::new(ScriptError("Timeframe not set".to_string())))?;
+
+    let data: binance_api::ReturnDataType = binance_api::get_binance_klines_spot(
+        exchange,
+        timeframe,
+        data_amount,
+        data_start_time,
+        data_end_time,
+        binance_api::DataStruct {
+            data_type: binance_api::DataType::Simple,
+            data_format: binance_api::DataFormat::Normal,
+        },
+    )
+    .await
+    .map_err(|e| Box::new(ScriptError(format!("Failed to fetch chart data: {}", e))))?;
 
     println!("Json Data");
     println!("==========================");
@@ -278,7 +308,8 @@ r##"// -E / --exchange  <string>
             let data_string: String = match &data {
                 binance_api::ReturnDataType::Simple(d) => serde_json::to_string(d),
                 binance_api::ReturnDataType::Detailed(d) => serde_json::to_string(d),
-            }.unwrap();
+            }
+            .map_err(|e| Box::new(ScriptError(format!("JSON serialization error: {}", e))))?;
 
             println!("{}", data_string);
         }
@@ -286,12 +317,13 @@ r##"// -E / --exchange  <string>
             let data_string_pretty: String = match &data {
                 binance_api::ReturnDataType::Simple(d) => serde_json::to_string_pretty(d),
                 binance_api::ReturnDataType::Detailed(d) => serde_json::to_string_pretty(d),
-            }.unwrap();
+            }
+            .map_err(|e| Box::new(ScriptError(format!("JSON serialization error: {}", e))))?;
 
             println!("{}", data_string_pretty);
         }
     }
 
 
-    return ExitCode::SUCCESS;
+    Ok(())
 }
