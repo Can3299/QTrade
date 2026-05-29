@@ -293,7 +293,7 @@ pub fn open_position(
                 && let Some(analyzed_candle) = &p.analyzed_candle
             {
                 let start_index = chart_data.len().saturating_sub(past_entry_len);
-                if !chart_data[start_index..].contains(analyzed_candle) {
+                if !chart_data[start_index..].iter().any(|c| c.open_time == analyzed_candle.open_time) {
                     found_improper_data = true;
                     return false;
                 }
@@ -320,7 +320,6 @@ pub fn open_position(
             let mut i: usize = 0;
             while i < opened_positions.len() {
                 let mut j: usize = i + 1;
-
                 while j < opened_positions.len() {
                     if is_same_entry(&opened_positions[i], &opened_positions[j], check_type) {
                         found_improper_data = true;
@@ -329,7 +328,6 @@ pub fn open_position(
                         j += 1;
                     }
                 }
-
                 i += 1;
             }
         }
@@ -560,10 +558,9 @@ pub fn get_positions_status(positions: &Positions) -> PositionsStatus {
         .chain(positions.deactive_positions.iter())
     {
         let [risk, reward] = position.risk_reward_ratio;
-        let pnl: Decimal = if positions.active_positions.contains(position) {
-            position.unrealized_pnl
-        } else {
-            position.realized_pnl
+        let pnl: Decimal = match position.status {
+            PositionResult::Open | PositionResult::Pending => position.unrealized_pnl,
+            _ => position.realized_pnl,
         };
 
         total_risk += risk;

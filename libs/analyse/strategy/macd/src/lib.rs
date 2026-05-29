@@ -342,7 +342,104 @@ pub fn backtest_macd(
         return Err(MacdError::EmptyData);
     }
 
-    let mut backtest_chart_data: Vec<Kline> = Vec::new();
+    let total = chart_data.len();
+    let chart_data_close: Vec<f64> = chart_data.iter().map(|c| c.close).collect();
+    let chart_data_high: Vec<f64> = chart_data.iter().map(|c| c.high).collect();
+    let chart_data_low: Vec<f64> = chart_data.iter().map(|c| c.low).collect();
+
+    let median_price_data: Vec<f64> = match calculate_median_price(&chart_data_high, &chart_data_low)
+    {
+        Ok(median_price) => median_price,
+        Err(e) => match e {
+            indicator::indicator_error::IndicatorError::EmptyData => {
+                return Err(MacdError::EmptyData);
+            }
+            indicator::indicator_error::IndicatorError::DifferentDataLength => {
+                return Err(MacdError::DifferentDataLength);
+            }
+            indicator::indicator_error::IndicatorError::ImproperDataLength => {
+                return Err(MacdError::EmptyData);
+            }
+            indicator::indicator_error::IndicatorError::ImproperSetting => {
+                return Err(MacdError::ImproperSetting);
+            }
+        },
+    };
+
+    let atr_data: Vec<f64> = match calculate_atr(
+        &chart_data_close,
+        &chart_data_high,
+        &chart_data_low,
+        setting_atr,
+    ) {
+        Ok(atr) => atr,
+        Err(e) => match e {
+            indicator::indicator_error::IndicatorError::EmptyData => {
+                return Err(MacdError::EmptyData);
+            }
+            indicator::indicator_error::IndicatorError::DifferentDataLength => {
+                return Err(MacdError::DifferentDataLength);
+            }
+            indicator::indicator_error::IndicatorError::ImproperDataLength => {
+                warn!("ATR ImproperDataLength: padding with zeros. Data may be insufficient for the configured ATR period.");
+                vec![0.0; total]
+            }
+            indicator::indicator_error::IndicatorError::ImproperSetting => {
+                return Err(MacdError::ImproperSetting);
+            }
+        },
+    };
+
+    let supertrend_data: Vec<SupertrendData> = match calculate_supertrend(
+        &chart_data_close,
+        &median_price_data,
+        &atr_data,
+        setting_supertrend,
+    ) {
+        Ok(supertrend) => supertrend,
+        Err(e) => match e {
+            indicator::indicator_error::IndicatorError::EmptyData => {
+                return Err(MacdError::EmptyData);
+            }
+            indicator::indicator_error::IndicatorError::DifferentDataLength => {
+                return Err(MacdError::DifferentDataLength);
+            }
+            indicator::indicator_error::IndicatorError::ImproperDataLength => {
+                return Err(MacdError::EmptyData);
+            }
+            indicator::indicator_error::IndicatorError::ImproperSetting => {
+                return Err(MacdError::ImproperSetting);
+            }
+        },
+    };
+
+    let macd_data: Vec<MacdData> = match calculate_macd(&chart_data_close, setting_imacd) {
+        Ok(macd) => macd,
+        Err(e) => match e {
+            indicator::indicator_error::IndicatorError::EmptyData => {
+                return Err(MacdError::EmptyData);
+            }
+            indicator::indicator_error::IndicatorError::DifferentDataLength => {
+                return Err(MacdError::DifferentDataLength);
+            }
+            indicator::indicator_error::IndicatorError::ImproperDataLength => {
+                warn!("MACD ImproperDataLength: padding with zeros. Data may be insufficient for the configured MACD period.");
+                vec![
+                    MacdData {
+                        macd_line: 0.0,
+                        signal_line: 0.0,
+                        histogram: 0.0,
+                    };
+                    total
+                ]
+            }
+            indicator::indicator_error::IndicatorError::ImproperSetting => {
+                return Err(MacdError::ImproperSetting);
+            }
+        },
+    };
+
+    let mut backtest_chart_data: Vec<Kline> = Vec::with_capacity(total);
     let mut positions: Positions = Positions {
         active_positions: VecDeque::new(),
         deactive_positions: VecDeque::new(),
@@ -350,7 +447,7 @@ pub fn backtest_macd(
 
     let mut first_entry: Option<Position> = None;
     info!(
-        total_candles = chart_data.len(),
+        total_candles = total,
         "Starting backtest iteration"
     );
     for (i, new_candle) in chart_data.iter().enumerate() {
@@ -367,109 +464,32 @@ pub fn backtest_macd(
             "Processing candle in backtest loop",
         );
 
-        // Custom Chart Data
-        let chart_data_close: Vec<f64> = backtest_chart_data.iter().map(|c| c.close).collect();
-        let chart_data_high: Vec<f64> = backtest_chart_data.iter().map(|c| c.high).collect();
-        let chart_data_low: Vec<f64> = backtest_chart_data.iter().map(|c| c.low).collect();
-
-        // Indicator
-        let median_price_data: Vec<f64> =
-            match calculate_median_price(&chart_data_high, &chart_data_low) {
-                Ok(median_price) => median_price,
-                Err(e) => match e {
-                    indicator::indicator_error::IndicatorError::EmptyData => {
-                        return Err(MacdError::EmptyData);
-                    }
-                    indicator::indicator_error::IndicatorError::DifferentDataLength => {
-                        return Err(MacdError::DifferentDataLength);
-                    }
-                    indicator::indicator_error::IndicatorError::ImproperDataLength => continue,
-                    indicator::indicator_error::IndicatorError::ImproperSetting => {
-                        return Err(MacdError::ImproperSetting);
-                    }
-                },
-            };
-
-        let atr_data: Vec<f64> = match calculate_atr(
-            &chart_data_close,
-            &chart_data_high,
-            &chart_data_low,
-            setting_atr,
-        ) {
-            Ok(atr) => atr,
-            Err(e) => match e {
-                indicator::indicator_error::IndicatorError::EmptyData => {
-                    return Err(MacdError::EmptyData);
-                }
-                indicator::indicator_error::IndicatorError::DifferentDataLength => {
-                    return Err(MacdError::DifferentDataLength);
-                }
-                indicator::indicator_error::IndicatorError::ImproperDataLength => continue,
-                indicator::indicator_error::IndicatorError::ImproperSetting => {
-                    return Err(MacdError::ImproperSetting);
-                }
-            },
-        };
-
-        let supertrend_data: Vec<SupertrendData> = match calculate_supertrend(
-            &chart_data_close,
-            &median_price_data,
-            &atr_data,
-            setting_supertrend,
-        ) {
-            Ok(supertrend) => supertrend,
-            Err(e) => match e {
-                indicator::indicator_error::IndicatorError::EmptyData => {
-                    return Err(MacdError::EmptyData);
-                }
-                indicator::indicator_error::IndicatorError::DifferentDataLength => {
-                    return Err(MacdError::DifferentDataLength);
-                }
-                indicator::indicator_error::IndicatorError::ImproperDataLength => continue,
-                indicator::indicator_error::IndicatorError::ImproperSetting => {
-                    return Err(MacdError::ImproperSetting);
-                }
-            },
-        };
-
-        let macd_data: Vec<MacdData> = match calculate_macd(&chart_data_close, setting_imacd) {
-            Ok(macd) => macd,
-            Err(e) => match e {
-                indicator::indicator_error::IndicatorError::EmptyData => {
-                    return Err(MacdError::EmptyData);
-                }
-                indicator::indicator_error::IndicatorError::DifferentDataLength => {
-                    return Err(MacdError::DifferentDataLength);
-                }
-                indicator::indicator_error::IndicatorError::ImproperDataLength => continue,
-                indicator::indicator_error::IndicatorError::ImproperSetting => {
-                    return Err(MacdError::ImproperSetting);
-                }
-            },
-        };
-
-        let fractal_data: Vec<WFData> =
-            match calculate_wf(&chart_data_high, &chart_data_low, setting_wf) {
+        // Fractal Data (computed on incremental data to avoid look-ahead bias)
+        let fractal_data: Vec<WFData> = {
+            let backtest_high: Vec<f64> = backtest_chart_data.iter().map(|c| c.high).collect();
+            let backtest_low: Vec<f64> = backtest_chart_data.iter().map(|c| c.low).collect();
+            match calculate_wf(&backtest_high, &backtest_low, setting_wf) {
                 Ok(fractal) => fractal,
                 Err(e) => match e {
+                    indicator::indicator_error::IndicatorError::ImproperDataLength => continue,
                     indicator::indicator_error::IndicatorError::EmptyData => {
                         return Err(MacdError::EmptyData);
                     }
                     indicator::indicator_error::IndicatorError::DifferentDataLength => {
                         return Err(MacdError::DifferentDataLength);
                     }
-                    indicator::indicator_error::IndicatorError::ImproperDataLength => continue,
                     indicator::indicator_error::IndicatorError::ImproperSetting => {
                         return Err(MacdError::ImproperSetting);
                     }
                 },
-            };
+            }
+        };
 
         // Find New Entry
         let mut new_entry: Vec<Position> = match find_entry_macd(
             &backtest_chart_data,
-            &macd_data,
-            &supertrend_data,
+            &macd_data[..=i],
+            &supertrend_data[..=i],
             &fractal_data,
             &first_entry,
             setting_macd,
@@ -520,10 +540,6 @@ pub fn backtest_macd(
         };
 
         if let Some(entry) = new_entry.first().cloned() {
-            if first_entry.is_none() {
-                first_entry = Some(entry);
-                continue;
-            }
             first_entry = Some(entry);
         }
 

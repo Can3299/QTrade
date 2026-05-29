@@ -29,6 +29,16 @@ impl fmt::Display for ConfigError {
 
 impl Error for ConfigError {}
 
+struct DispOpt<'a, T: fmt::Display>(&'a Option<T>, &'static str);
+impl<'a, T: fmt::Display> fmt::Display for DispOpt<'a, T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            Some(v) => write!(f, "{}", v),
+            None => write!(f, "{}", self.1),
+        }
+    }
+}
+
 #[tracing::instrument(ret, level = "trace")]
 fn parse_timeframe(s: &str) -> Result<binance::KlinesInterval, ConfigError> {
     match s {
@@ -329,26 +339,14 @@ async fn main() -> Result<(), Box<dyn Error>> {
             "{}) {} {} {}  {} {} {} {}  {}",
             index,
             position.status,
-            position
-                .open_time
-                .map(|d| d.to_string())
-                .unwrap_or_else(|| String::from("position_not_open")),
-            position
-                .close_time
-                .map(|d| d.to_string())
-                .unwrap_or_else(|| match position.open_time {
-                    Some(_) => String::from("position_open"),
-                    None => String::from("position_not_open"),
-                }),
+            DispOpt(&position.open_time, "position_not_open"),
+            DispOpt(&position.close_time, match position.open_time {
+                Some(_) => "position_open",
+                None => "position_not_open",
+            }),
             position.entry_price,
-            position
-                .tp_price
-                .map(|d| d.to_string())
-                .unwrap_or_else(|| String::from("no_tp")),
-            position
-                .sl_price
-                .map(|d| d.to_string())
-                .unwrap_or_else(|| String::from("no_tp")),
+            DispOpt(&position.tp_price, "no_tp"),
+            DispOpt(&position.sl_price, "no_sl"),
             position.quantity,
             pnl
         )
@@ -384,26 +382,14 @@ async fn main() -> Result<(), Box<dyn Error>> {
             "{}) {} {} {}  {} {} {} {}  {}",
             index,
             position.status,
-            position
-                .open_time
-                .map(|d| d.to_string())
-                .unwrap_or_else(|| String::from("position_not_open")),
-            position
-                .close_time
-                .map(|d| d.to_string())
-                .unwrap_or_else(|| match position.open_time {
-                    Some(_) => String::from("position_open"),
-                    None => String::from("position_not_open"),
-                }),
+            DispOpt(&position.open_time, "position_not_open"),
+            DispOpt(&position.close_time, match position.open_time {
+                Some(_) => "position_open",
+                None => "position_not_open",
+            }),
             position.entry_price,
-            position
-                .tp_price
-                .map(|d| d.to_string())
-                .unwrap_or_else(|| String::from("no_tp")),
-            position
-                .sl_price
-                .map(|d| d.to_string())
-                .unwrap_or_else(|| String::from("no_tp")),
+            DispOpt(&position.tp_price, "no_tp"),
+            DispOpt(&position.sl_price, "no_sl"),
             position.quantity,
             pnl
         )

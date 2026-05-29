@@ -2,7 +2,7 @@ use crate::exponential_moving_average::{SettingEma, calculate_ema};
 use crate::indicator_error::IndicatorError;
 use tracing::instrument;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct MacdData {
     pub macd_line: f64,
     pub signal_line: f64,
