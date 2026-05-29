@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use std::fmt;
-use tracing::{debug, error, info, level_filters::LevelFilter};
+use tracing::{debug, error, info, level_filters::LevelFilter, warn};
 
 #[derive(Debug)]
 pub enum ConfigError {
@@ -110,7 +110,10 @@ pub struct MacdStrategySettings {
     pub zero_line_tolerance_protection: Option<f64>,
 }
 
-const DEFAULT_TOML: &str = include_str!("../../../config/setting.toml");
+const DEFAULT_TOML: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../config/setting.toml"
+));
 
 fn merge_tables(
     base: &mut toml::map::Map<String, toml::Value>,
@@ -151,9 +154,16 @@ fn set_nested(table: &mut toml::map::Map<String, toml::Value>, path: &[&str], va
 fn env_value_to_toml(value: &str) -> toml::Value {
     let expr = format!("_x = {}", value);
     match expr.parse::<toml::Table>() {
-        Ok(mut table) => table
-            .remove("_x")
-            .unwrap_or(toml::Value::String(value.to_string())),
+        Ok(mut table) => match table.remove("_x") {
+            Some(v) => v,
+            None => {
+                warn!(
+                    %value,
+                    "env_value_to_toml: no key in parsed table, falling back to string value"
+                );
+                toml::Value::String(value.to_string())
+            }
+        },
         Err(_) => toml::Value::String(value.to_string()),
     }
 }
@@ -188,12 +198,14 @@ impl Settings {
             .into_iter()
             .collect();
 
-        let content = match std::fs::read_to_string("./config/setting.toml") {
+        let config_path = std::env::var("QTRADE_CONFIG_PATH")
+            .unwrap_or_else(|_| "./config/setting.toml".to_string());
+        let content = match std::fs::read_to_string(&config_path) {
             Ok(c) => c,
             Err(e) => {
                 error!(
                     ?e,
-                    path = "./config/setting.toml",
+                    path = %config_path,
                     "Failed to read config file"
                 );
                 return Err(ConfigError::NotFound(e.to_string()));

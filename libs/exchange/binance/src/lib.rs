@@ -145,11 +145,11 @@ pub async fn get_binance_klines_spot(
 
     trace!(raw_count = raw_data.len(), "Raw klines data received");
 
-    let klines: Result<Vec<Kline>, String> = raw_data.into_iter().map(Kline::try_from).collect();
+    let klines: Result<Vec<Kline>, _> = raw_data.into_iter().map(Kline::try_from).collect();
 
     let klines = klines.map_err(|e| {
         warn!(?e, "Failed to parse kline data from Binance response");
-        BinanceError::Parse(e)
+        BinanceError::Parse(e.to_string())
     })?;
 
     debug!(

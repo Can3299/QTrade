@@ -43,13 +43,13 @@ pub enum SameEntryCheckType {
     EntryPrice,
     TpPrice,
     SlPrice,
-    RiskRerwardRatio,
+    RiskRewardRatio,
     CreateTime,
     OpenTime,
-    EnteryCandleOpenTime,
-    EnteryCandleCloseTime,
-    AnalizedCandleOpenTime,
-    AnalizedCandleCloseTime,
+    EntryCandleOpenTime,
+    EntryCandleCloseTime,
+    AnalyzedCandleOpenTime,
+    AnalyzedCandleCloseTime,
     StrategyName,
     PositionReason,
     PositionNote,
@@ -73,7 +73,7 @@ pub struct Position {
 
     // Financial Values
     pub leverage: u32,
-    pub quantity: Decimal,
+    pub quantity: Option<Decimal>,
     pub entry_price: Decimal,
     pub tp_price: Option<Decimal>,
     pub sl_price: Option<Decimal>,
@@ -81,7 +81,7 @@ pub struct Position {
 
     // Risk And PNL
     pub fees: PositionFees,
-    pub risk_reward_ratio: [Decimal; 2],
+    pub risk_reward_ratio: Option<[Decimal; 2]>,
     pub realized_pnl: Decimal,
     pub unrealized_pnl: Decimal,
 
@@ -126,28 +126,39 @@ fn is_same_entry(p: &Position, check_pos: &Position, check_types: &[SameEntryChe
         SameEntryCheckType::EntryPrice => p.entry_price == check_pos.entry_price,
         SameEntryCheckType::TpPrice => p.tp_price == check_pos.tp_price,
         SameEntryCheckType::SlPrice => p.sl_price == check_pos.sl_price,
-        SameEntryCheckType::RiskRerwardRatio => p.risk_reward_ratio == check_pos.risk_reward_ratio,
+        SameEntryCheckType::RiskRewardRatio => p.risk_reward_ratio == check_pos.risk_reward_ratio,
+
         SameEntryCheckType::CreateTime => p.create_time == check_pos.create_time,
         SameEntryCheckType::OpenTime => p.open_time == check_pos.open_time,
         SameEntryCheckType::StrategyName => p.strategy_name == check_pos.strategy_name,
         SameEntryCheckType::PositionReason => p.position_reason == check_pos.position_reason,
         SameEntryCheckType::PositionNote => p.position_note == check_pos.position_note,
 
-        SameEntryCheckType::EnteryCandleOpenTime => {
-            p.entry_candle.as_ref().map(|c| c.open_time)
-                == check_pos.entry_candle.as_ref().map(|c| c.open_time)
+        SameEntryCheckType::EntryCandleOpenTime => match (p.entry_candle, check_pos.entry_candle) {
+            (Some(a), Some(b)) => a.open_time == b.open_time,
+            (None, None) => true,
+            _ => false,
+        },
+        SameEntryCheckType::EntryCandleCloseTime => {
+            match (p.entry_candle, check_pos.entry_candle) {
+                (Some(a), Some(b)) => a.close_time == b.close_time,
+                (None, None) => true,
+                _ => false,
+            }
         }
-        SameEntryCheckType::EnteryCandleCloseTime => {
-            p.entry_candle.as_ref().map(|c| c.close_time)
-                == check_pos.entry_candle.as_ref().map(|c| c.close_time)
+        SameEntryCheckType::AnalyzedCandleOpenTime => {
+            match (p.analyzed_candle, check_pos.analyzed_candle) {
+                (Some(a), Some(b)) => a.open_time == b.open_time,
+                (None, None) => true,
+                _ => false,
+            }
         }
-        SameEntryCheckType::AnalizedCandleOpenTime => {
-            p.analyzed_candle.as_ref().map(|c| c.open_time)
-                == check_pos.analyzed_candle.as_ref().map(|c| c.open_time)
-        }
-        SameEntryCheckType::AnalizedCandleCloseTime => {
-            p.analyzed_candle.as_ref().map(|c| c.close_time)
-                == check_pos.analyzed_candle.as_ref().map(|c| c.close_time)
+        SameEntryCheckType::AnalyzedCandleCloseTime => {
+            match (p.analyzed_candle, check_pos.analyzed_candle) {
+                (Some(a), Some(b)) => a.close_time == b.close_time,
+                (None, None) => true,
+                _ => false,
+            }
         }
     })
 }
@@ -186,7 +197,7 @@ pub fn open_position(
     // Check Input Entry
     if setting.use_protection_rules && setting.check_input_entry {
         for entry in new_entry {
-            let mut p: Position = entry.clone();
+            let mut p = entry.clone();
 
             if p.id.is_empty() {
                 p.id = Uuid::new_v4().to_string();
@@ -203,8 +214,8 @@ pub fn open_position(
                 continue;
             }
 
-            if p.quantity != Position::default().quantity {
-                if p.quantity * p.entry_price > account_info.margin {
+            if let Some(mut qty) = p.quantity {
+                if qty * p.entry_price > account_info.margin {
                     if let Some(sl_price) = p.sl_price {
                         let price_diff: Decimal = (p.entry_price - sl_price).abs();
 
@@ -218,19 +229,23 @@ pub fn open_position(
                             RiskCalculationUnit::Margin => account_info.margin,
                         };
 
-                        p.quantity = (risk_calculation_unit * p.risk_reward_ratio[0]) / price_diff;
-                        trace!(new_quantity = %p.quantity, "Recalculated quantity based on margin");
+                        qty = (risk_calculation_unit
+                            * p.risk_reward_ratio.unwrap_or([Decimal::ZERO; 2])[0])
+                            / price_diff;
+                        trace!(new_quantity = %qty, "Recalculated quantity based on margin");
                     } else {
                         trace!("Skipping entry: no SL price set");
                         continue;
                     }
                 }
-                debug!(quantity = %p.quantity, "Calculated position quantity");
+                debug!(quantity = %qty, "Calculated position quantity");
 
                 if !account_info.quantity_step_size.is_zero() {
-                    p.quantity = (p.quantity / account_info.quantity_step_size).floor()
+                    qty = (qty / account_info.quantity_step_size).floor()
                         * account_info.quantity_step_size;
                 }
+
+                p.quantity = Some(qty);
             }
 
             opened_positions.push(p);
@@ -293,18 +308,21 @@ pub fn open_position(
                 && let Some(analyzed_candle) = &p.analyzed_candle
             {
                 let start_index = chart_data.len().saturating_sub(past_entry_len);
-                if !chart_data[start_index..].iter().any(|c| c.open_time == analyzed_candle.open_time) {
+                if !chart_data[start_index..]
+                    .iter()
+                    .any(|c| c.open_time == analyzed_candle.open_time)
+                {
                     found_improper_data = true;
                     return false;
                 }
             }
 
-            if p.quantity == Position::default().quantity {
+            if p.quantity.is_none() {
                 found_improper_data = true;
                 return false;
             }
 
-            if p.risk_reward_ratio == Position::default().risk_reward_ratio {
+            if p.risk_reward_ratio.is_none() {
                 found_improper_data = true;
                 return false;
             }
@@ -413,9 +431,16 @@ pub fn check_position(
                     }
                 };
 
+                let qty = match position.quantity {
+                    Some(v) => v,
+                    None => {
+                        warn!(position_id = %position.id, "Position has no quantity in check_position");
+                        Decimal::ZERO
+                    }
+                };
                 position.unrealized_pnl = match position.direction {
-                    Direction::Long => (candle_close - position.entry_price) * position.quantity,
-                    Direction::Short => (position.entry_price - candle_close) * position.quantity,
+                    Direction::Long => (candle_close - position.entry_price) * qty,
+                    Direction::Short => (position.entry_price - candle_close) * qty,
                 };
 
                 let is_tp: bool = match (position.direction, position.tp_price) {
@@ -527,7 +552,7 @@ pub struct PositionsStatus {
     pub average_risk_reward_ratio: [Decimal; 2],
 }
 pub fn get_positions_status(positions: &Positions) -> PositionsStatus {
-    let mut status: PositionsStatus = PositionsStatus::default();
+    let mut status = PositionsStatus::default();
 
     status.number_of_active_positions = positions.active_positions.len();
     status.number_of_deactive_positions = positions.deactive_positions.len();
@@ -538,18 +563,6 @@ pub fn get_positions_status(positions: &Positions) -> PositionsStatus {
         return status;
     }
 
-    // Set First Values
-    // {
-    //     let target_position = positions.deactive_positions.front()
-    //         .or_else(|| positions.active_positions.front());
-    //     if let Some(pos) = target_position {
-    //         status.one_time_min_quantity = pos.quantity;
-    //         status.one_time_min_profit = pos.unrealized_pnl;
-    //         status.one_time_min_loss = pos.unrealized_pnl;
-    //         status.one_time_min_risk_reward_ratio = pos.risk_reward_ratio;
-    //     }
-    // }
-
     let mut total_risk: Decimal = Decimal::ZERO;
     let mut total_reward: Decimal = Decimal::ZERO;
     for position in positions
@@ -557,7 +570,8 @@ pub fn get_positions_status(positions: &Positions) -> PositionsStatus {
         .iter()
         .chain(positions.deactive_positions.iter())
     {
-        let [risk, reward] = position.risk_reward_ratio;
+        let risk = position.risk_reward_ratio.map_or(Decimal::ZERO, |rr| rr[0]);
+        let reward = position.risk_reward_ratio.map_or(Decimal::ZERO, |rr| rr[1]);
         let pnl: Decimal = match position.status {
             PositionResult::Open | PositionResult::Pending => position.unrealized_pnl,
             _ => position.realized_pnl,
@@ -566,7 +580,9 @@ pub fn get_positions_status(positions: &Positions) -> PositionsStatus {
         total_risk += risk;
         total_reward += reward;
 
-        status.total_quantity += position.quantity;
+        if let Some(qty) = position.quantity {
+            status.total_quantity += qty;
+        }
         if pnl.is_sign_positive() {
             status.total_profit += pnl;
             status.one_time_max_profit = status.one_time_max_profit.max(pnl);
@@ -588,8 +604,10 @@ pub fn get_positions_status(positions: &Positions) -> PositionsStatus {
             PositionResult::CloseFail => status.total_closefail_position += 1,
         }
 
-        status.one_time_max_quantity = status.one_time_max_quantity.max(position.quantity);
-        status.one_time_min_quantity = status.one_time_min_quantity.min(position.quantity);
+        if let Some(qty) = position.quantity {
+            status.one_time_max_quantity = status.one_time_max_quantity.max(qty);
+            status.one_time_min_quantity = status.one_time_min_quantity.min(qty);
+        }
 
         status.one_time_max_risk_reward_ratio[0] =
             status.one_time_max_risk_reward_ratio[0].max(risk);
@@ -604,6 +622,7 @@ pub fn get_positions_status(positions: &Positions) -> PositionsStatus {
     // Average
     if let Some(count) = Decimal::from_usize(status.number_of_positions) {
         status.average_quantity = status.total_quantity / count;
+
         status.average_profit = status.total_profit / count;
         status.average_loss = status.total_loss / count;
         status.average_risk_reward_ratio = [total_risk / count, total_reward / count];

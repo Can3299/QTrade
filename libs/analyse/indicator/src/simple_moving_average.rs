@@ -20,7 +20,7 @@ pub fn calculate_sma(
         return Err(IndicatorError::ImproperDataLength);
     }
 
-    let mut sma: Vec<f64> = Vec::with_capacity(candle_data.len());
+    let mut sma = Vec::with_capacity(candle_data.len());
     let mut current_window_sum: f64 = candle_data[..setting.period].iter().sum();
 
     // First Period

@@ -124,13 +124,13 @@ fn parse_same_entry_check_type(s: &str) -> Result<SameEntryCheckType, ConfigErro
         "EntryPrice" => Ok(SameEntryCheckType::EntryPrice),
         "TpPrice" => Ok(SameEntryCheckType::TpPrice),
         "SlPrice" => Ok(SameEntryCheckType::SlPrice),
-        "RiskRerwardRatio" => Ok(SameEntryCheckType::RiskRerwardRatio),
+        "RiskRewardRatio" => Ok(SameEntryCheckType::RiskRewardRatio),
         "CreateTime" => Ok(SameEntryCheckType::CreateTime),
         "OpenTime" => Ok(SameEntryCheckType::OpenTime),
-        "EnteryCandleOpenTime" => Ok(SameEntryCheckType::EnteryCandleOpenTime),
-        "EnteryCandleCloseTime" => Ok(SameEntryCheckType::EnteryCandleCloseTime),
-        "AnalizedCandleOpenTime" => Ok(SameEntryCheckType::AnalizedCandleOpenTime),
-        "AnalizedCandleCloseTime" => Ok(SameEntryCheckType::AnalizedCandleCloseTime),
+        "EntryCandleOpenTime" => Ok(SameEntryCheckType::EntryCandleOpenTime),
+        "EntryCandleCloseTime" => Ok(SameEntryCheckType::EntryCandleCloseTime),
+        "AnalyzedCandleOpenTime" => Ok(SameEntryCheckType::AnalyzedCandleOpenTime),
+        "AnalyzedCandleCloseTime" => Ok(SameEntryCheckType::AnalyzedCandleCloseTime),
         "StrategyName" => Ok(SameEntryCheckType::StrategyName),
         "PositionReason" => Ok(SameEntryCheckType::PositionReason),
         "PositionNote" => Ok(SameEntryCheckType::PositionNote),
@@ -340,14 +340,17 @@ async fn main() -> Result<(), Box<dyn Error>> {
             index,
             position.status,
             DispOpt(&position.open_time, "position_not_open"),
-            DispOpt(&position.close_time, match position.open_time {
-                Some(_) => "position_open",
-                None => "position_not_open",
-            }),
+            DispOpt(
+                &position.close_time,
+                match position.open_time {
+                    Some(_) => "position_open",
+                    None => "position_not_open",
+                }
+            ),
             position.entry_price,
             DispOpt(&position.tp_price, "no_tp"),
             DispOpt(&position.sl_price, "no_sl"),
-            position.quantity,
+            DispOpt(&position.quantity, "no_qty"),
             pnl
         )
     }
@@ -383,14 +386,17 @@ async fn main() -> Result<(), Box<dyn Error>> {
             index,
             position.status,
             DispOpt(&position.open_time, "position_not_open"),
-            DispOpt(&position.close_time, match position.open_time {
-                Some(_) => "position_open",
-                None => "position_not_open",
-            }),
+            DispOpt(
+                &position.close_time,
+                match position.open_time {
+                    Some(_) => "position_open",
+                    None => "position_not_open",
+                }
+            ),
             position.entry_price,
             DispOpt(&position.tp_price, "no_tp"),
             DispOpt(&position.sl_price, "no_sl"),
-            position.quantity,
+            DispOpt(&position.quantity, "no_qty"),
             pnl
         )
     }

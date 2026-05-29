@@ -116,29 +116,17 @@ pub fn find_entry_macd(
         .ok_or(MacdError::CalculationError)?;
     let create_position =
         |direction: Direction, analyzed_candle: &Kline, current_idx: usize| -> Position {
-            let mut entry: Position = Position::default();
+            let mut entry = Position::default();
             entry.id = Uuid::new_v4().to_string();
-            // entry.symbol = String::from("");
             entry.direction = direction;
             entry.order_type = OrderType::Market;
             entry.status = PositionResult::Pending;
-            // entry.leverage = 0;
-            // entry.quantity = dec!(0.0);
             entry.entry_price = last_candle_open;
-            // entry.tp_price = dec!(0.0);
-            // entry.sl_price = dec!(0.0);
             entry.exit_price = None;
-            // entry.fees = order::TradeFees {
-            //     entry_fee: dec!(0.0),
-            //     exit_fee: dec!(0.0),
-            //     funding_fee: dec!(0.0),
-            // };
-            entry.risk_reward_ratio = [
+            entry.risk_reward_ratio = Some([
                 setting.risk_reward_radio_percentage[0] / dec!(100.0),
                 setting.risk_reward_radio_percentage[1] / dec!(100.0),
-            ];
-            // entry.realized_pnl = dec!(0.0);
-            // entry.unrealized_pnl = dec!(0.0);
+            ]);
             entry.create_time = last_candle.open_time;
             entry.open_time = None;
             entry.close_time = None;
@@ -205,20 +193,17 @@ pub fn find_entry_macd(
 
         // Entry Protection Rules
         if setting.use_protection_rules {
-            // let check_candle: &Kline;
             let check_macd: &MacdData;
             let check_trend: &SupertrendData;
 
             match setting.protection_candle {
                 ProtectionCandle::AnalyzedCandle => {
-                    // check_candle = &chart_data[i];
                     check_macd = &macd_data[i];
                     check_trend = &supertrend_data[i];
                 }
                 ProtectionCandle::EntryCandle | ProtectionCandle::LastCandle => {
                     let data_sizes_index: usize = chart_data.len() - 1;
 
-                    // check_candle = &chart_data[data_sizes_index];
                     check_macd = &macd_data[data_sizes_index];
                     check_trend = &supertrend_data[data_sizes_index];
                 }
@@ -347,24 +332,24 @@ pub fn backtest_macd(
     let chart_data_high: Vec<f64> = chart_data.iter().map(|c| c.high).collect();
     let chart_data_low: Vec<f64> = chart_data.iter().map(|c| c.low).collect();
 
-    let median_price_data: Vec<f64> = match calculate_median_price(&chart_data_high, &chart_data_low)
-    {
-        Ok(median_price) => median_price,
-        Err(e) => match e {
-            indicator::indicator_error::IndicatorError::EmptyData => {
-                return Err(MacdError::EmptyData);
-            }
-            indicator::indicator_error::IndicatorError::DifferentDataLength => {
-                return Err(MacdError::DifferentDataLength);
-            }
-            indicator::indicator_error::IndicatorError::ImproperDataLength => {
-                return Err(MacdError::EmptyData);
-            }
-            indicator::indicator_error::IndicatorError::ImproperSetting => {
-                return Err(MacdError::ImproperSetting);
-            }
-        },
-    };
+    let median_price_data: Vec<f64> =
+        match calculate_median_price(&chart_data_high, &chart_data_low) {
+            Ok(median_price) => median_price,
+            Err(e) => match e {
+                indicator::indicator_error::IndicatorError::EmptyData => {
+                    return Err(MacdError::EmptyData);
+                }
+                indicator::indicator_error::IndicatorError::DifferentDataLength => {
+                    return Err(MacdError::DifferentDataLength);
+                }
+                indicator::indicator_error::IndicatorError::ImproperDataLength => {
+                    return Err(MacdError::EmptyData);
+                }
+                indicator::indicator_error::IndicatorError::ImproperSetting => {
+                    return Err(MacdError::ImproperSetting);
+                }
+            },
+        };
 
     let atr_data: Vec<f64> = match calculate_atr(
         &chart_data_close,
@@ -381,7 +366,9 @@ pub fn backtest_macd(
                 return Err(MacdError::DifferentDataLength);
             }
             indicator::indicator_error::IndicatorError::ImproperDataLength => {
-                warn!("ATR ImproperDataLength: padding with zeros. Data may be insufficient for the configured ATR period.");
+                warn!(
+                    "ATR ImproperDataLength: padding with zeros. Data may be insufficient for the configured ATR period."
+                );
                 vec![0.0; total]
             }
             indicator::indicator_error::IndicatorError::ImproperSetting => {
@@ -423,7 +410,9 @@ pub fn backtest_macd(
                 return Err(MacdError::DifferentDataLength);
             }
             indicator::indicator_error::IndicatorError::ImproperDataLength => {
-                warn!("MACD ImproperDataLength: padding with zeros. Data may be insufficient for the configured MACD period.");
+                warn!(
+                    "MACD ImproperDataLength: padding with zeros. Data may be insufficient for the configured MACD period."
+                );
                 vec![
                     MacdData {
                         macd_line: 0.0,
@@ -446,10 +435,7 @@ pub fn backtest_macd(
     };
 
     let mut first_entry: Option<Position> = None;
-    info!(
-        total_candles = total,
-        "Starting backtest iteration"
-    );
+    info!(total_candles = total, "Starting backtest iteration");
     for (i, new_candle) in chart_data.iter().enumerate() {
         backtest_chart_data.push(*new_candle);
 
@@ -547,7 +533,7 @@ pub fn backtest_macd(
             entry.symbol = symbol.to_string();
             entry.exchange = common::Exchange::PaperTrading;
             entry.leverage = 0;
-            entry.quantity = {
+            entry.quantity = Some({
                 let risk_calculation_unit: Decimal = match account_status.risk_calculation_unit {
                     order::RiskCalculationUnit::Balance => account_status.balance,
                     order::RiskCalculationUnit::Margin => account_status.margin,
@@ -558,12 +544,14 @@ pub fn backtest_macd(
                     if price_diff.is_zero() {
                         risk_calculation_unit / entry.entry_price
                     } else {
-                        (risk_calculation_unit * entry.risk_reward_ratio[0]) / price_diff
+                        (risk_calculation_unit
+                            * entry.risk_reward_ratio.unwrap_or([Decimal::ZERO; 2])[0])
+                            / price_diff
                     }
                 } else {
                     risk_calculation_unit / entry.entry_price
                 }
-            };
+            });
             if let Some(backtest_last_chart_data) = backtest_chart_data.last() {
                 entry.open_time = Some(backtest_last_chart_data.open_time);
             }

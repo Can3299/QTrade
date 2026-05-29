@@ -35,7 +35,7 @@ check_position = true
 block_non_tp_entry = true
 block_non_sl_entry = true
 suitable_position_direction = ["Long", "Short"]
-same_entry_check = ["AnalizedCandleOpenTime", "AnalizedCandleCloseTime"]
+same_entry_check = ["AnalyzedCandleOpenTime", "AnalyzedCandleCloseTime"]
 past_entry_protection = 4
 
 [strategy.macd]
