@@ -1,0 +1,37 @@
+services:
+  qtrade-real:
+    build: .
+    image: qtrade:latest
+    container_name: qtrade-real
+    command: ["./S_Real"]
+    volumes:
+      - ./config:/app/config
+    environment:
+      - RUST_LOG=info
+    restart: unless-stopped
+    profiles:
+      - real
+
+  qtrade-futuretest:
+    build: .
+    image: qtrade:latest
+    container_name: qtrade-futuretest
+    command: ["./S_Futuretest"]
+    volumes:
+      - ./config:/app/config
+    environment:
+      - RUST_LOG=info
+    restart: unless-stopped
+    profiles:
+      - future
+
+  qtrade-backtest:
+    build: .
+    image: qtrade:latest
+    container_name: qtrade-backtest
+    command: ["./S_Backtest"]
+    volumes:
+      - ./config:/app/config
+    environment:
+      - RUST_LOG=info
+    restart: unless-stopped

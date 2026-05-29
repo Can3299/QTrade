@@ -1,0 +1,11 @@
+target/
+.git/
+.gitignore
+.gitignoreFiles
+.github/
+docs/
+experiments/
+scripts/
+*.md
+LICENSE
+.gitattributes
