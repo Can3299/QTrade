@@ -7,7 +7,7 @@ services:
     volumes:
       - ./config:/app/config
     environment:
-      - RUST_LOG=info
+      - LOG_LEVEL=info
     restart: unless-stopped
     profiles:
       - real
@@ -20,7 +20,7 @@ services:
     volumes:
       - ./config:/app/config
     environment:
-      - RUST_LOG=info
+      - LOG_LEVEL=info
     restart: unless-stopped
     profiles:
       - future
@@ -33,5 +33,5 @@ services:
     volumes:
       - ./config:/app/config
     environment:
-      - RUST_LOG=info
+      - LOG_LEVEL=info
     restart: unless-stopped
