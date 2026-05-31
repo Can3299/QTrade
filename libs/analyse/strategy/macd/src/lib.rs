@@ -4,22 +4,22 @@ use std::error::Error;
 use std::fmt;
 
 use common::{Direction, Kline, OrderType, PositionResult};
+use order::Position;
 #[cfg(feature = "strategy_test")]
-use indicator::{
+use order::{AccountStatus, EntryProtectionOrder, Positions, check_position, open_position};
+#[cfg(feature = "strategy_test")]
+use qtrade_indicators::{
     average_true_range::{SettingAtr, calculate_atr},
     median_price::calculate_median_price,
     moving_average_convergence_divergence::{SettingMacd, calculate_macd},
     supertrend::{SettingSupertrend, calculate_supertrend},
     williams_fractals::{SettingWf, calculate_wf},
 };
-use indicator::{
+use qtrade_indicators::{
     moving_average_convergence_divergence::MacdData,
     supertrend::{SupertrendData, TrendType},
     williams_fractals::WFData,
 };
-use order::Position;
-#[cfg(feature = "strategy_test")]
-use order::{AccountStatus, EntryProtectionOrder, Positions, check_position, open_position};
 use rust_decimal::prelude::FromPrimitive;
 use rust_decimal::{Decimal, dec};
 use tracing::{debug, info, instrument, trace, warn};
@@ -339,16 +339,16 @@ pub fn backtest_macd(
         match calculate_median_price(&chart_data_high, &chart_data_low) {
             Ok(median_price) => median_price,
             Err(e) => match e {
-                indicator::indicator_error::IndicatorError::EmptyData => {
+                qtrade_indicators::indicator_error::IndicatorError::EmptyData => {
                     return Err(MacdError::EmptyData);
                 }
-                indicator::indicator_error::IndicatorError::DifferentDataLength => {
+                qtrade_indicators::indicator_error::IndicatorError::DifferentDataLength => {
                     return Err(MacdError::DifferentDataLength);
                 }
-                indicator::indicator_error::IndicatorError::ImproperDataLength => {
+                qtrade_indicators::indicator_error::IndicatorError::ImproperDataLength => {
                     return Err(MacdError::EmptyData);
                 }
-                indicator::indicator_error::IndicatorError::ImproperSetting => {
+                qtrade_indicators::indicator_error::IndicatorError::ImproperSetting => {
                     return Err(MacdError::ImproperSetting);
                 }
             },
@@ -362,19 +362,19 @@ pub fn backtest_macd(
     ) {
         Ok(atr) => atr,
         Err(e) => match e {
-            indicator::indicator_error::IndicatorError::EmptyData => {
+            qtrade_indicators::indicator_error::IndicatorError::EmptyData => {
                 return Err(MacdError::EmptyData);
             }
-            indicator::indicator_error::IndicatorError::DifferentDataLength => {
+            qtrade_indicators::indicator_error::IndicatorError::DifferentDataLength => {
                 return Err(MacdError::DifferentDataLength);
             }
-            indicator::indicator_error::IndicatorError::ImproperDataLength => {
+            qtrade_indicators::indicator_error::IndicatorError::ImproperDataLength => {
                 warn!(
                     "ATR ImproperDataLength: padding with zeros. Data may be insufficient for the configured ATR period."
                 );
                 vec![0.0; total]
             }
-            indicator::indicator_error::IndicatorError::ImproperSetting => {
+            qtrade_indicators::indicator_error::IndicatorError::ImproperSetting => {
                 return Err(MacdError::ImproperSetting);
             }
         },
@@ -388,16 +388,16 @@ pub fn backtest_macd(
     ) {
         Ok(supertrend) => supertrend,
         Err(e) => match e {
-            indicator::indicator_error::IndicatorError::EmptyData => {
+            qtrade_indicators::indicator_error::IndicatorError::EmptyData => {
                 return Err(MacdError::EmptyData);
             }
-            indicator::indicator_error::IndicatorError::DifferentDataLength => {
+            qtrade_indicators::indicator_error::IndicatorError::DifferentDataLength => {
                 return Err(MacdError::DifferentDataLength);
             }
-            indicator::indicator_error::IndicatorError::ImproperDataLength => {
+            qtrade_indicators::indicator_error::IndicatorError::ImproperDataLength => {
                 return Err(MacdError::EmptyData);
             }
-            indicator::indicator_error::IndicatorError::ImproperSetting => {
+            qtrade_indicators::indicator_error::IndicatorError::ImproperSetting => {
                 return Err(MacdError::ImproperSetting);
             }
         },
@@ -406,13 +406,13 @@ pub fn backtest_macd(
     let macd_data: Vec<MacdData> = match calculate_macd(&chart_data_close, setting_imacd) {
         Ok(macd) => macd,
         Err(e) => match e {
-            indicator::indicator_error::IndicatorError::EmptyData => {
+            qtrade_indicators::indicator_error::IndicatorError::EmptyData => {
                 return Err(MacdError::EmptyData);
             }
-            indicator::indicator_error::IndicatorError::DifferentDataLength => {
+            qtrade_indicators::indicator_error::IndicatorError::DifferentDataLength => {
                 return Err(MacdError::DifferentDataLength);
             }
-            indicator::indicator_error::IndicatorError::ImproperDataLength => {
+            qtrade_indicators::indicator_error::IndicatorError::ImproperDataLength => {
                 warn!(
                     "MACD ImproperDataLength: padding with zeros. Data may be insufficient for the configured MACD period."
                 );
@@ -425,7 +425,7 @@ pub fn backtest_macd(
                     total
                 ]
             }
-            indicator::indicator_error::IndicatorError::ImproperSetting => {
+            qtrade_indicators::indicator_error::IndicatorError::ImproperSetting => {
                 return Err(MacdError::ImproperSetting);
             }
         },
@@ -460,14 +460,16 @@ pub fn backtest_macd(
             match calculate_wf(&backtest_high, &backtest_low, setting_wf) {
                 Ok(fractal) => fractal,
                 Err(e) => match e {
-                    indicator::indicator_error::IndicatorError::ImproperDataLength => continue,
-                    indicator::indicator_error::IndicatorError::EmptyData => {
+                    qtrade_indicators::indicator_error::IndicatorError::ImproperDataLength => {
+                        continue;
+                    }
+                    qtrade_indicators::indicator_error::IndicatorError::EmptyData => {
                         return Err(MacdError::EmptyData);
                     }
-                    indicator::indicator_error::IndicatorError::DifferentDataLength => {
+                    qtrade_indicators::indicator_error::IndicatorError::DifferentDataLength => {
                         return Err(MacdError::DifferentDataLength);
                     }
-                    indicator::indicator_error::IndicatorError::ImproperSetting => {
+                    qtrade_indicators::indicator_error::IndicatorError::ImproperSetting => {
                         return Err(MacdError::ImproperSetting);
                     }
                 },
@@ -878,13 +880,13 @@ mod tests {
     #[cfg(feature = "strategy_test")]
     mod backtest_tests {
         use super::*;
-        use indicator::{
+        use order::{AccountStatus, EntryProtectionOrder, RiskCalculationUnit};
+        use qtrade_indicators::{
             average_true_range::{SettingAtr, SmoothEngine},
             moving_average_convergence_divergence::SettingMacd,
             supertrend::SettingSupertrend,
             williams_fractals::SettingWf,
         };
-        use order::{AccountStatus, EntryProtectionOrder, RiskCalculationUnit};
 
         #[test]
         fn test_backtest_macd_synthetic_data() {

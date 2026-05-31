@@ -1,0 +1,24 @@
+# Files
+*.log
+
+# Compiled Files
+**/build/
+**/target/
+*.run
+*.o
+*.so
+
+# Folders
+
+# Secrets
+*.env
+
+# *.gitignore
+*.test
+*.zip
+*.tar
+*.tar.gz
+
+# IDE
+**/.vscode/
+*.clangd

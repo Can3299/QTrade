@@ -12,7 +12,13 @@ strategy_test = []
 [dependencies]
 common = { path = "../../../exchange/common" }
 order = { path = "../../../order" }
-indicator = { path = "../../indicator", features = ["macd", "supertrend", "median_price", "atr", "wf"] }
+qtrade-indicators = { version = "0.1.0", features = [
+    "macd",
+    "supertrend",
+    "median_price",
+    "atr",
+    "wf",
+] }
 uuid = { version = "1.23.1", features = ["v4"] }
 rust_decimal = { version = "1.42.0", features = ["macros"] }
 tracing = "0.1.44"

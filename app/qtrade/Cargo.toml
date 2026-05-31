@@ -5,11 +5,19 @@ edition = "2024"
 autobins = true
 
 [dependencies]
-indicator = { path = "../../libs/analyse/indicator", features = ["supertrend", "median_price", "atr", "wf", "macd"] }
-strategy = {path = "../../libs/analyse/strategy/strategy" }
+qtrade-indicators = { version = "0.1.0", features = [
+    "supertrend",
+    "median_price",
+    "atr",
+    "wf",
+    "macd",
+] }
+strategy = { path = "../../libs/analyse/strategy/strategy" }
 common = { path = "../../libs/exchange/common" }
 config = { path = "../../libs/config" }
-macd = { path = "../../libs/analyse/strategy/macd", features = ["strategy_test"]}
+macd = { path = "../../libs/analyse/strategy/macd", features = [
+    "strategy_test",
+] }
 binance = { path = "../../libs/exchange/binance" }
 order = { path = "../../libs/order" }
 reqwest = "0.13.4"

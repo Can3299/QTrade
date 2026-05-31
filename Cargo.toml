@@ -1,7 +1,6 @@
 [workspace]
 members = [
     "app/qtrade",
-    "libs/analyse/indicator",
     "libs/analyse/strategy/macd",
     "libs/exchange/common",
     "libs/order",
@@ -9,7 +8,7 @@ members = [
     "libs/exit-code",
     "libs/analyse/strategy/strategy",
     "libs/config",
-    ]
+]
 resolver = "2"
 
 

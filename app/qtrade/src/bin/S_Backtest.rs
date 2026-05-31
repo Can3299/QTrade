@@ -1,15 +1,15 @@
 use binance::get_binance_klines_spot;
 use common::Direction;
 use config::Settings;
-use indicator::{
+use macd::{EntryProtectionMacd, ProtectionCandle};
+use order::{
+    AccountStatus, EntryProtectionOrder, Positions, RiskCalculationUnit, SameEntryCheckType,
+};
+use qtrade_indicators::{
     average_true_range::{SettingAtr, SmoothEngine},
     moving_average_convergence_divergence::SettingMacd,
     supertrend::SettingSupertrend,
     williams_fractals::SettingWf,
-};
-use macd::{EntryProtectionMacd, ProtectionCandle};
-use order::{
-    AccountStatus, EntryProtectionOrder, Positions, RiskCalculationUnit, SameEntryCheckType,
 };
 use reqwest::Client;
 use rust_decimal::Decimal;

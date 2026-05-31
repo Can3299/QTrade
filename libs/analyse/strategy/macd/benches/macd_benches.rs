@@ -30,25 +30,25 @@ fn make_chart(size: usize) -> Vec<Kline> {
         .collect()
 }
 
-use indicator::{
+use macd::{EntryProtectionMacd, ProtectionCandle, find_entry_macd};
+use qtrade_indicators::{
     moving_average_convergence_divergence::MacdData,
     supertrend::{SupertrendData, TrendType},
     williams_fractals::WFData,
 };
-use macd::{EntryProtectionMacd, ProtectionCandle, find_entry_macd};
 use rust_decimal::dec;
 
 #[cfg(feature = "strategy_test")]
 mod backtest_benches {
     use super::*;
-    use indicator::{
+    use macd::backtest_macd;
+    use order::{AccountStatus, EntryProtectionOrder, RiskCalculationUnit};
+    use qtrade_indicators::{
         average_true_range::{SettingAtr, SmoothEngine},
         moving_average_convergence_divergence::SettingMacd,
         supertrend::SettingSupertrend,
         williams_fractals::SettingWf,
     };
-    use macd::backtest_macd;
-    use order::{AccountStatus, EntryProtectionOrder, RiskCalculationUnit};
 
     #[bench]
     fn bench_backtest_macd_100_candles(b: &mut Bencher) {
