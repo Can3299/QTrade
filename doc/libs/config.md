@@ -14,6 +14,7 @@ Provides a **3-tier configuration system** with built-in defaults, a file-based 
 pub enum ConfigError {
     NotFound(String),
     Parse(String),
+    InvalidValue(String),
 }
 ```
 
@@ -21,6 +22,7 @@ pub enum ConfigError {
 |---------|-----------|
 | `NotFound(path)` | The file at the given path does not exist or cannot be read |
 | `Parse(msg)` | TOML syntax error or deserialization mismatch |
+| `InvalidValue(msg)` | A configuration string could not be parsed into the expected enum variant (e.g. invalid timeframe name, direction string, smooth engine) |
 
 Implements `Display` and `std::error::Error`.
 
@@ -238,6 +240,100 @@ fn env_value_to_toml(value: &str) -> toml::Value
 ```
 
 Wraps `value` in `_x = <value>` and attempts to parse it as a TOML table. If parsing fails, the raw string is returned as `toml::Value::String`. A warning is logged if the parsed table lacks the `_x` key.
+
+---
+
+## Parse Functions
+
+Six public `parse_*` functions convert string configuration values into strongly-typed enums. All return `Result<T, ConfigError>`, producing `ConfigError::InvalidValue` on unrecognised input.
+
+### `parse_timeframe()`
+
+```rust
+pub fn parse_timeframe(s: &str) -> Result<binance::KlinesInterval, ConfigError>
+```
+
+Maps a string name to a Binance kline interval:
+
+| Input | Output |
+|-------|--------|
+| `"Sec1"` | `KlinesInterval::Sec1` |
+| `"Min1"` | `KlinesInterval::Min1` |
+| `"Min3"` | `KlinesInterval::Min3` |
+| `"Min5"` | `KlinesInterval::Min5` |
+| `"Min15"` | `KlinesInterval::Min15` |
+| `"Min30"` | `KlinesInterval::Min30` |
+| `"Hour1"` | `KlinesInterval::Hour1` |
+| `"Hour2"` | `KlinesInterval::Hour2` |
+| `"Hour4"` | `KlinesInterval::Hour4` |
+| `"Hour6"` | `KlinesInterval::Hour6` |
+| `"Hour8"` | `KlinesInterval::Hour8` |
+| `"Hour12"` | `KlinesInterval::Hour12` |
+| `"Day1"` | `KlinesInterval::Day1` |
+| `"Day3"` | `KlinesInterval::Day3` |
+| `"Week1"` | `KlinesInterval::Week1` |
+| `"Month1"` | `KlinesInterval::Month1` |
+| Anything else | `Err(ConfigError::InvalidValue(...))` |
+
+### `parse_direction()`
+
+```rust
+pub fn parse_direction(s: &str) -> Result<common::Direction, ConfigError>
+```
+
+| Input | Output |
+|-------|--------|
+| `"Long"` | `Direction::Long` |
+| `"Short"` | `Direction::Short` |
+| Anything else | `Err(ConfigError::InvalidValue(...))` |
+
+### `parse_risk_calculation_unit()`
+
+```rust
+pub fn parse_risk_calculation_unit(s: &str) -> Result<order::RiskCalculationUnit, ConfigError>
+```
+
+| Input | Output |
+|-------|--------|
+| `"Balance"` | `RiskCalculationUnit::Balance` |
+| `"Margin"` | `RiskCalculationUnit::Margin` |
+| Anything else | `Err(ConfigError::InvalidValue(...))` |
+
+### `parse_smooth_engine()`
+
+```rust
+pub fn parse_smooth_engine(s: &str) -> Result<qtrade_indicators::average_true_range::SmoothEngine, ConfigError>
+```
+
+| Input | Output |
+|-------|--------|
+| `"SMA"` | `SmoothEngine::SMA` |
+| `"SMMA"` | `SmoothEngine::SMMA` |
+| `"EMA"` | `SmoothEngine::EMA` |
+| `"RMA"` | `SmoothEngine::RMA` |
+| `"WMA"` | `SmoothEngine::WMA` |
+| Anything else | `Err(ConfigError::InvalidValue(...))` |
+
+### `parse_protection_candle()`
+
+```rust
+pub fn parse_protection_candle(s: &str) -> Result<macd::ProtectionCandle, ConfigError>
+```
+
+| Input | Output |
+|-------|--------|
+| `"AnalyzedCandle"` | `ProtectionCandle::AnalyzedCandle` |
+| `"EntryCandle"` | `ProtectionCandle::EntryCandle` |
+| `"LastCandle"` | `ProtectionCandle::LastCandle` |
+| Anything else | `Err(ConfigError::InvalidValue(...))` |
+
+### `parse_same_entry_check_type()`
+
+```rust
+pub fn parse_same_entry_check_type(s: &str) -> Result<order::SameEntryCheckType, ConfigError>
+```
+
+Maps a string to the corresponding `SameEntryCheckType` variant. Accepts: `"Symbol"`, `"Exchange"`, `"Direction"`, `"OrderType"`, `"Status"`, `"EntryPrice"`, `"TpPrice"`, `"SlPrice"`, `"RiskRewardRatio"`, `"CreateTime"`, `"OpenTime"`, `"EntryCandleOpenTime"`, `"EntryCandleCloseTime"`, `"AnalyzedCandleOpenTime"`, `"AnalyzedCandleCloseTime"`, `"StrategyName"`, `"PositionReason"`, `"PositionNote"`. Anything else produces `Err(ConfigError::InvalidValue(...))`.
 
 ---
 

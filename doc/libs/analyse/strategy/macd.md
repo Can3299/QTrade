@@ -76,13 +76,21 @@ Configuration for the MACD entry protection gates.
 ```rust
 pub struct EntryProtectionMacd {
     pub risk_reward_radio_percentage: [Decimal; 2],    // [risk%, reward%] e.g. [1.0, 2.0]
-    pub use_protection_rules: bool,                    // master toggle
-    pub protection_candle: ProtectionCandle,           // which candle to check
-    pub trend_protection: bool,                        // block if trend != signal direction
-    pub side_protection: bool,                         // block if MACD lines are on the "wrong" side of zero
-    pub zero_line_tolerance_protection: Option<f64>,   // block if MACD lines are within tolerance of zero
+    pub use_protection_rules: bool,                    // master toggle for all protection gates
+    pub protection_candle: ProtectionCandle,           // which candle's indicator values to read for protection checks
+    pub trend_protection: bool,                        // prevents entry against the dominant Supertrend direction
+    pub side_protection: bool,                         // prevents entry when MACD lines are on the "wrong" side of zero
+    pub zero_line_tolerance_protection: Option<f64>,   // prevents entry when MACD lines are within tolerance of zero
 }
 ```
+
+**Field rationale:**
+
+| Field | Rationale |
+|-------|-----------|
+| `trend_protection` | Prevents entry in a direction opposite to the Supertrend. If Supertrend is `Up`, only Long entries pass; if `Down`, only Short entries pass. This aligns entries with the broader trend. |
+| `side_protection` | Prevents entry when the MACD line and signal line are already on the same side of zero as the entry direction. For Long entries: blocks if either line is above zero (meaning the crossover is happening above zero — less reliable). For Short entries: blocks if either line is below zero. The goal is to catch crossovers that return *from* the opposite side of zero. |
+| `zero_line_tolerance_protection` | When `Some(tolerance)`, blocks entry if `\|macd_line\|` or `\|signal_line\|` is within `tolerance` of zero. Prevents entries when the MACD lines are too close to zero, where noise is more likely to cause whipsaws. Use `Some(0.0)` to block only exact-zero cases, or `None` to disable. |
 
 ---
 
