@@ -23,7 +23,7 @@ services:
       - LOG_LEVEL=info
     restart: unless-stopped
     profiles:
-      - future
+      - futuretest
 
   qtrade-backtest:
     build: .
@@ -35,3 +35,5 @@ services:
     environment:
       - LOG_LEVEL=info
     restart: unless-stopped
+    profiles:
+      - backtest

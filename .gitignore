@@ -22,3 +22,7 @@
 # IDE
 **/.vscode/
 *.clangd
+
+# AI
+**/.agents/
+AGENTS.md

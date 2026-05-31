@@ -143,6 +143,14 @@ pub async fn get_binance_klines_spot(
 
     let raw_data: Vec<Vec<serde_json::Value>> = response.json().await?;
 
+    parse_raw_klines(raw_data)
+}
+
+/// Parse raw Binance kline response data into [`Vec<Kline>`].
+///
+/// Each element of `raw_data` is an 11-element array matching the
+/// [Binance kline format](https://binance-docs.github.io/apidocs/spot/en/#kline-candlestick-data).
+pub fn parse_raw_klines(raw_data: Vec<Vec<serde_json::Value>>) -> Result<Vec<Kline>, BinanceError> {
     trace!(raw_count = raw_data.len(), "Raw klines data received");
 
     let klines: Result<Vec<Kline>, _> = raw_data.into_iter().map(Kline::try_from).collect();
@@ -162,6 +170,8 @@ pub async fn get_binance_klines_spot(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+    use std::error::Error;
 
     #[test]
     fn test_klines_interval_display() {
@@ -217,5 +227,118 @@ mod tests {
 
         let err = BinanceError::Api("bad symbol".to_string());
         assert_eq!(err.to_string(), "Binance API error: bad symbol");
+    }
+
+    #[test]
+    fn test_binance_error_error_trait() {
+        fn assert_error<T: std::error::Error>() {}
+        assert_error::<BinanceError>();
+    }
+
+    #[test]
+    fn test_binance_error_source_parse() {
+        let err = BinanceError::Parse("bad data".to_string());
+        assert!(err.source().is_none());
+    }
+
+    #[test]
+    fn test_binance_error_source_api() {
+        let err = BinanceError::Api("bad symbol".to_string());
+        assert!(err.source().is_none());
+    }
+
+    #[test]
+    fn test_binance_error_from_reqwest() {
+        fn assert_from<T: From<reqwest::Error>>() {}
+        assert_from::<BinanceError>();
+    }
+
+    #[test]
+    fn test_parse_raw_klines_valid() {
+        let raw = vec![vec![
+            json!(1499040000000u64),
+            json!("0.01634790"),
+            json!("0.80000000"),
+            json!("0.01575800"),
+            json!("0.01577100"),
+            json!("148976.11427815"),
+            json!(1499644799999u64),
+            json!("2434.19055334"),
+            json!(308u64),
+            json!("1756.87402397"),
+            json!("28.46694368"),
+        ]];
+        let klines = parse_raw_klines(raw).unwrap();
+        assert_eq!(klines.len(), 1);
+        assert_eq!(klines[0].open_time, 1499040000000);
+        assert!((klines[0].open - 0.01634790).abs() < 1e-9);
+        assert!((klines[0].high - 0.80000000).abs() < 1e-9);
+        assert!((klines[0].low - 0.01575800).abs() < 1e-9);
+        assert!((klines[0].close - 0.01577100).abs() < 1e-9);
+        assert!((klines[0].volume - 148976.11427815).abs() < 1e-9);
+        assert_eq!(klines[0].close_time, 1499644799999);
+        assert!((klines[0].quote_asset_volume - 2434.19055334).abs() < 1e-9);
+        assert_eq!(klines[0].number_of_trades, 308);
+        assert!((klines[0].taker_buy_base_asset_volume - 1756.87402397).abs() < 1e-9);
+        assert!((klines[0].taker_buy_quote_asset_volume - 28.46694368).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_parse_raw_klines_multiple() {
+        let raw: Vec<Vec<serde_json::Value>> = (0..5)
+            .map(|i| {
+                let t = 1499040000000u64 + i as u64 * 60000;
+                vec![
+                    json!(t),
+                    json!("50000.0"),
+                    json!("50100.0"),
+                    json!("49900.0"),
+                    json!("50050.0"),
+                    json!("100.0"),
+                    json!(t + 59999),
+                    json!("5000000"),
+                    json!(1500u64),
+                    json!("60.5"),
+                    json!("3000000"),
+                ]
+            })
+            .collect();
+        let klines = parse_raw_klines(raw).unwrap();
+        assert_eq!(klines.len(), 5);
+        assert_eq!(klines[0].open_time, 1499040000000);
+        assert_eq!(klines[4].open_time, 1499040000000 + 4 * 60000);
+    }
+
+    #[test]
+    fn test_parse_raw_klines_empty() {
+        let klines = parse_raw_klines(vec![]).unwrap();
+        assert!(klines.is_empty());
+    }
+
+    #[test]
+    fn test_parse_raw_klines_incomplete() {
+        let raw = vec![vec![json!(1499040000000u64), json!("0.01634790")]];
+        let err = parse_raw_klines(raw).unwrap_err();
+        assert!(matches!(err, BinanceError::Parse(_)));
+        assert!(err.to_string().contains("Incomplete kline data"));
+    }
+
+    #[test]
+    fn test_parse_raw_klines_bad_field() {
+        let raw = vec![vec![
+            json!(1499040000000u64),
+            json!("not_a_float"),
+            json!("0.80000000"),
+            json!("0.01575800"),
+            json!("0.01577100"),
+            json!("148976.11427815"),
+            json!(1499644799999u64),
+            json!("2434.19055334"),
+            json!(308u64),
+            json!("1756.87402397"),
+            json!("28.46694368"),
+        ]];
+        let err = parse_raw_klines(raw).unwrap_err();
+        assert!(matches!(err, BinanceError::Parse(_)));
     }
 }
