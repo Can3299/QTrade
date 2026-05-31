@@ -114,7 +114,7 @@ fn bench_open_position_1_entry(b: &mut Bencher) {
     let account = make_account();
     let setting = make_setting();
     b.iter(|| {
-        let _ = open_position(&chart, &[entry.clone()], &setting, &account);
+        let _ = open_position(&chart, std::slice::from_ref(&entry), &setting, &account);
     });
 }
 

@@ -1,15 +1,11 @@
 use binance::get_binance_klines_spot;
 use common::Direction;
 use config::Settings;
-use macd::{EntryProtectionMacd, ProtectionCandle};
-use order::{
-    AccountStatus, EntryProtectionOrder, Positions, RiskCalculationUnit, SameEntryCheckType,
-};
+use macd::EntryProtectionMacd;
+use order::{AccountStatus, EntryProtectionOrder, Positions, SameEntryCheckType};
 use qtrade_indicators::{
-    average_true_range::{SettingAtr, SmoothEngine},
-    moving_average_convergence_divergence::SettingMacd,
-    supertrend::SettingSupertrend,
-    williams_fractals::SettingWf,
+    average_true_range::SettingAtr, moving_average_convergence_divergence::SettingMacd,
+    supertrend::SettingSupertrend, williams_fractals::SettingWf,
 };
 use reqwest::Client;
 use rust_decimal::Decimal;
@@ -18,17 +14,6 @@ use std::error::Error;
 use std::fmt;
 use tracing::{debug, error, info, trace};
 
-#[derive(Debug)]
-struct ConfigError(String);
-
-impl fmt::Display for ConfigError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.0)
-    }
-}
-
-impl Error for ConfigError {}
-
 struct DispOpt<'a, T: fmt::Display>(&'a Option<T>, &'static str);
 impl<'a, T: fmt::Display> fmt::Display for DispOpt<'a, T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -36,105 +21,6 @@ impl<'a, T: fmt::Display> fmt::Display for DispOpt<'a, T> {
             Some(v) => write!(f, "{}", v),
             None => write!(f, "{}", self.1),
         }
-    }
-}
-
-#[tracing::instrument(ret, level = "trace")]
-fn parse_timeframe(s: &str) -> Result<binance::KlinesInterval, ConfigError> {
-    match s {
-        "Sec1" => Ok(binance::KlinesInterval::Sec1),
-        "Min1" => Ok(binance::KlinesInterval::Min1),
-        "Min3" => Ok(binance::KlinesInterval::Min3),
-        "Min5" => Ok(binance::KlinesInterval::Min5),
-        "Min15" => Ok(binance::KlinesInterval::Min15),
-        "Min30" => Ok(binance::KlinesInterval::Min30),
-        "Hour1" => Ok(binance::KlinesInterval::Hour1),
-        "Hour2" => Ok(binance::KlinesInterval::Hour2),
-        "Hour4" => Ok(binance::KlinesInterval::Hour4),
-        "Hour6" => Ok(binance::KlinesInterval::Hour6),
-        "Hour8" => Ok(binance::KlinesInterval::Hour8),
-        "Hour12" => Ok(binance::KlinesInterval::Hour12),
-        "Day1" => Ok(binance::KlinesInterval::Day1),
-        "Day3" => Ok(binance::KlinesInterval::Day3),
-        "Week1" => Ok(binance::KlinesInterval::Week1),
-        "Month1" => Ok(binance::KlinesInterval::Month1),
-        _ => Err(ConfigError(format!(
-            "Invalid timeframe value '{s}'. Valid: Sec1, Min1, Min3, Min5, \
-             Min15, Min30, Hour1, Hour2, Hour4, Hour6, Hour8, Hour12, Day1, Day3, Week1, Month1"
-        ))),
-    }
-}
-
-#[tracing::instrument(ret, level = "trace")]
-fn parse_direction(s: &str) -> Result<Direction, ConfigError> {
-    match s {
-        "Long" => Ok(Direction::Long),
-        "Short" => Ok(Direction::Short),
-        _ => Err(ConfigError(format!(
-            "Invalid direction value '{s}'. Valid: Long, Short"
-        ))),
-    }
-}
-
-#[tracing::instrument(ret, level = "trace")]
-fn parse_risk_calculation_unit(s: &str) -> Result<RiskCalculationUnit, ConfigError> {
-    match s {
-        "Balance" => Ok(RiskCalculationUnit::Balance),
-        "Margin" => Ok(RiskCalculationUnit::Margin),
-        _ => Err(ConfigError(format!(
-            "Invalid risk_calculation_unit value '{s}'. Valid: Balance, Margin"
-        ))),
-    }
-}
-
-#[tracing::instrument(ret, level = "trace")]
-fn parse_smooth_engine(s: &str) -> Result<SmoothEngine, ConfigError> {
-    match s {
-        "SMA" => Ok(SmoothEngine::SMA),
-        "SMMA" => Ok(SmoothEngine::SMMA),
-        "EMA" => Ok(SmoothEngine::EMA),
-        "RMA" => Ok(SmoothEngine::RMA),
-        "WMA" => Ok(SmoothEngine::WMA),
-        _ => Err(ConfigError(format!(
-            "Invalid smooth_engine value '{s}'. Valid: SMA, SMMA, EMA, RMA, WMA"
-        ))),
-    }
-}
-
-#[tracing::instrument(ret, level = "trace")]
-fn parse_protection_candle(s: &str) -> Result<ProtectionCandle, ConfigError> {
-    match s {
-        "AnalyzedCandle" => Ok(ProtectionCandle::AnalyzedCandle),
-        "EntryCandle" => Ok(ProtectionCandle::EntryCandle),
-        "LastCandle" => Ok(ProtectionCandle::LastCandle),
-        _ => Err(ConfigError(format!(
-            "Invalid protection_candle value '{s}'. Valid: AnalyzedCandle, EntryCandle, LastCandle"
-        ))),
-    }
-}
-
-#[tracing::instrument(ret, level = "trace")]
-fn parse_same_entry_check_type(s: &str) -> Result<SameEntryCheckType, ConfigError> {
-    match s {
-        "Symbol" => Ok(SameEntryCheckType::Symbol),
-        "Exchange" => Ok(SameEntryCheckType::Exchange),
-        "Direction" => Ok(SameEntryCheckType::Direction),
-        "OrderType" => Ok(SameEntryCheckType::OrderType),
-        "Status" => Ok(SameEntryCheckType::Status),
-        "EntryPrice" => Ok(SameEntryCheckType::EntryPrice),
-        "TpPrice" => Ok(SameEntryCheckType::TpPrice),
-        "SlPrice" => Ok(SameEntryCheckType::SlPrice),
-        "RiskRewardRatio" => Ok(SameEntryCheckType::RiskRewardRatio),
-        "CreateTime" => Ok(SameEntryCheckType::CreateTime),
-        "OpenTime" => Ok(SameEntryCheckType::OpenTime),
-        "EntryCandleOpenTime" => Ok(SameEntryCheckType::EntryCandleOpenTime),
-        "EntryCandleCloseTime" => Ok(SameEntryCheckType::EntryCandleCloseTime),
-        "AnalyzedCandleOpenTime" => Ok(SameEntryCheckType::AnalyzedCandleOpenTime),
-        "AnalyzedCandleCloseTime" => Ok(SameEntryCheckType::AnalyzedCandleCloseTime),
-        "StrategyName" => Ok(SameEntryCheckType::StrategyName),
-        "PositionReason" => Ok(SameEntryCheckType::PositionReason),
-        "PositionNote" => Ok(SameEntryCheckType::PositionNote),
-        _ => Err(ConfigError(format!("Invalid same_entry_check value '{s}'"))),
     }
 }
 
@@ -153,7 +39,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
 
     // -------- Parse Configuration Into Typed Structs --------
     let symbol: &str = &settings.backtest.symbol;
-    let timeframe: binance::KlinesInterval = parse_timeframe(&settings.backtest.timeframe)?;
+    let timeframe: binance::KlinesInterval = config::parse_timeframe(&settings.backtest.timeframe)?;
     let chart_data_limit: Option<u16> = Some(settings.backtest.kline_limit);
     let base_url: &str = &settings.binance.base_url;
 
@@ -171,8 +57,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .ok_or("Invalid account.margin value in config")?;
     let quantity_step_size: Decimal = Decimal::from_f64(settings.account.quantity_step_size)
         .ok_or("Invalid account.quantity_step_size value in config")?;
-    let risk_calculation_unit: RiskCalculationUnit =
-        parse_risk_calculation_unit(&settings.account.risk_calculation_unit)?;
+    let risk_calculation_unit: order::RiskCalculationUnit =
+        config::parse_risk_calculation_unit(&settings.account.risk_calculation_unit)?;
 
     let account_status: AccountStatus = AccountStatus {
         balance,
@@ -188,7 +74,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
 
     let setting_atr: SettingAtr = SettingAtr {
         period: settings.indicator.atr.period,
-        smooth_engine: parse_smooth_engine(&settings.indicator.atr.smooth_engine)?,
+        smooth_engine: config::parse_smooth_engine(&settings.indicator.atr.smooth_engine)?,
     };
 
     let setting_supertrend: SettingSupertrend = SettingSupertrend {
@@ -208,7 +94,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
         } else if dirs.len() != 2 {
             return Err("suitable_position_direction must have exactly 2 values".into());
         } else {
-            Some([parse_direction(&dirs[0])?, parse_direction(&dirs[1])?])
+            Some([
+                config::parse_direction(&dirs[0])?,
+                config::parse_direction(&dirs[1])?,
+            ])
         }
     };
 
@@ -220,7 +109,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
             Some(
                 checks
                     .iter()
-                    .map(|s| parse_same_entry_check_type(s))
+                    .map(|s| config::parse_same_entry_check_type(s))
                     .collect::<Result<Vec<_>, _>>()?,
             )
         }
@@ -251,7 +140,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let setting_macd: EntryProtectionMacd = EntryProtectionMacd {
         risk_reward_radio_percentage: risk_reward_percentage,
         use_protection_rules: settings.strategy.macd.use_protection_rules,
-        protection_candle: parse_protection_candle(&settings.strategy.macd.protection_candle)?,
+        protection_candle: config::parse_protection_candle(
+            &settings.strategy.macd.protection_candle,
+        )?,
         trend_protection: settings.strategy.macd.trend_protection,
         side_protection: settings.strategy.macd.side_protection,
         zero_line_tolerance_protection: settings.strategy.macd.zero_line_tolerance_protection,

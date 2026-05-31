@@ -6,6 +6,7 @@ use tracing::{debug, error, info, level_filters::LevelFilter, warn};
 pub enum ConfigError {
     NotFound(String),
     Parse(String),
+    InvalidValue(String),
 }
 
 impl fmt::Display for ConfigError {
@@ -15,6 +16,9 @@ impl fmt::Display for ConfigError {
                 write!(f, "Configuration file not found: {}", path)
             }
             ConfigError::Parse(msg) => write!(f, "Configuration parse error: {}", msg),
+            ConfigError::InvalidValue(msg) => {
+                write!(f, "Invalid configuration value: {}", msg)
+            }
         }
     }
 }
@@ -242,6 +246,109 @@ impl Settings {
     }
 }
 
+#[tracing::instrument(ret, level = "trace")]
+pub fn parse_timeframe(s: &str) -> Result<binance::KlinesInterval, ConfigError> {
+    match s {
+        "Sec1" => Ok(binance::KlinesInterval::Sec1),
+        "Min1" => Ok(binance::KlinesInterval::Min1),
+        "Min3" => Ok(binance::KlinesInterval::Min3),
+        "Min5" => Ok(binance::KlinesInterval::Min5),
+        "Min15" => Ok(binance::KlinesInterval::Min15),
+        "Min30" => Ok(binance::KlinesInterval::Min30),
+        "Hour1" => Ok(binance::KlinesInterval::Hour1),
+        "Hour2" => Ok(binance::KlinesInterval::Hour2),
+        "Hour4" => Ok(binance::KlinesInterval::Hour4),
+        "Hour6" => Ok(binance::KlinesInterval::Hour6),
+        "Hour8" => Ok(binance::KlinesInterval::Hour8),
+        "Hour12" => Ok(binance::KlinesInterval::Hour12),
+        "Day1" => Ok(binance::KlinesInterval::Day1),
+        "Day3" => Ok(binance::KlinesInterval::Day3),
+        "Week1" => Ok(binance::KlinesInterval::Week1),
+        "Month1" => Ok(binance::KlinesInterval::Month1),
+        _ => Err(ConfigError::InvalidValue(format!(
+            "Invalid timeframe value '{s}'. Valid: Sec1, Min1, Min3, Min5, \
+             Min15, Min30, Hour1, Hour2, Hour4, Hour6, Hour8, Hour12, Day1, Day3, Week1, Month1"
+        ))),
+    }
+}
+
+#[tracing::instrument(ret, level = "trace")]
+pub fn parse_direction(s: &str) -> Result<common::Direction, ConfigError> {
+    match s {
+        "Long" => Ok(common::Direction::Long),
+        "Short" => Ok(common::Direction::Short),
+        _ => Err(ConfigError::InvalidValue(format!(
+            "Invalid direction value '{s}'. Valid: Long, Short"
+        ))),
+    }
+}
+
+#[tracing::instrument(ret, level = "trace")]
+pub fn parse_risk_calculation_unit(s: &str) -> Result<order::RiskCalculationUnit, ConfigError> {
+    match s {
+        "Balance" => Ok(order::RiskCalculationUnit::Balance),
+        "Margin" => Ok(order::RiskCalculationUnit::Margin),
+        _ => Err(ConfigError::InvalidValue(format!(
+            "Invalid risk_calculation_unit value '{s}'. Valid: Balance, Margin"
+        ))),
+    }
+}
+
+#[tracing::instrument(ret, level = "trace")]
+pub fn parse_smooth_engine(
+    s: &str,
+) -> Result<qtrade_indicators::average_true_range::SmoothEngine, ConfigError> {
+    match s {
+        "SMA" => Ok(qtrade_indicators::average_true_range::SmoothEngine::SMA),
+        "SMMA" => Ok(qtrade_indicators::average_true_range::SmoothEngine::SMMA),
+        "EMA" => Ok(qtrade_indicators::average_true_range::SmoothEngine::EMA),
+        "RMA" => Ok(qtrade_indicators::average_true_range::SmoothEngine::RMA),
+        "WMA" => Ok(qtrade_indicators::average_true_range::SmoothEngine::WMA),
+        _ => Err(ConfigError::InvalidValue(format!(
+            "Invalid smooth_engine value '{s}'. Valid: SMA, SMMA, EMA, RMA, WMA"
+        ))),
+    }
+}
+
+#[tracing::instrument(ret, level = "trace")]
+pub fn parse_protection_candle(s: &str) -> Result<macd::ProtectionCandle, ConfigError> {
+    match s {
+        "AnalyzedCandle" => Ok(macd::ProtectionCandle::AnalyzedCandle),
+        "EntryCandle" => Ok(macd::ProtectionCandle::EntryCandle),
+        "LastCandle" => Ok(macd::ProtectionCandle::LastCandle),
+        _ => Err(ConfigError::InvalidValue(format!(
+            "Invalid protection_candle value '{s}'. Valid: AnalyzedCandle, EntryCandle, LastCandle"
+        ))),
+    }
+}
+
+#[tracing::instrument(ret, level = "trace")]
+pub fn parse_same_entry_check_type(s: &str) -> Result<order::SameEntryCheckType, ConfigError> {
+    match s {
+        "Symbol" => Ok(order::SameEntryCheckType::Symbol),
+        "Exchange" => Ok(order::SameEntryCheckType::Exchange),
+        "Direction" => Ok(order::SameEntryCheckType::Direction),
+        "OrderType" => Ok(order::SameEntryCheckType::OrderType),
+        "Status" => Ok(order::SameEntryCheckType::Status),
+        "EntryPrice" => Ok(order::SameEntryCheckType::EntryPrice),
+        "TpPrice" => Ok(order::SameEntryCheckType::TpPrice),
+        "SlPrice" => Ok(order::SameEntryCheckType::SlPrice),
+        "RiskRewardRatio" => Ok(order::SameEntryCheckType::RiskRewardRatio),
+        "CreateTime" => Ok(order::SameEntryCheckType::CreateTime),
+        "OpenTime" => Ok(order::SameEntryCheckType::OpenTime),
+        "EntryCandleOpenTime" => Ok(order::SameEntryCheckType::EntryCandleOpenTime),
+        "EntryCandleCloseTime" => Ok(order::SameEntryCheckType::EntryCandleCloseTime),
+        "AnalyzedCandleOpenTime" => Ok(order::SameEntryCheckType::AnalyzedCandleOpenTime),
+        "AnalyzedCandleCloseTime" => Ok(order::SameEntryCheckType::AnalyzedCandleCloseTime),
+        "StrategyName" => Ok(order::SameEntryCheckType::StrategyName),
+        "PositionReason" => Ok(order::SameEntryCheckType::PositionReason),
+        "PositionNote" => Ok(order::SameEntryCheckType::PositionNote),
+        _ => Err(ConfigError::InvalidValue(format!(
+            "Invalid same_entry_check value '{s}'"
+        ))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -333,8 +440,8 @@ mod tests {
 
     #[test]
     fn test_env_value_to_toml_float() {
-        let v = env_value_to_toml("3.14");
-        assert!((v.as_float().unwrap() - 3.14).abs() < 1e-10);
+        let v = env_value_to_toml("1.15");
+        assert!((v.as_float().unwrap() - 1.15).abs() < 1e-10);
     }
 
     #[test]
