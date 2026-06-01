@@ -12,10 +12,8 @@ This document outlines the workflow, conventions, and standards we follow. Pleas
 - [Getting Started](#getting-started)
 - [Development Workflow](#development-workflow)
 - [CI Gate](#ci-gate)
-- [Project Architecture](#project-architecture)
 - [Coding Conventions](#coding-conventions)
 - [Testing Guidelines](#testing-guidelines)
-- [Configuration & Logging](#configuration--logging)
 - [Documentation](#documentation)
 - [Pull Request Process](#pull-request-process)
 - [Issue Reporting](#issue-reporting)
@@ -215,7 +213,7 @@ the market price.
 ### PR Checklist
 
 Before opening a PR, ask yourself:
-
+- [ ] Have I read the CONTRIBUTING.md file?
 - [ ] Does the code compile without warnings?
 - [ ] Does `cargo clippy --all-targets --all-features -- -D warnings` pass?
 - [ ] Does `cargo fmt --check` pass?
